@@ -100,6 +100,15 @@ class SmartChecksCard extends StatelessWidget {
         fix: anomaly,
       ));
     }
+    if (missing > 0) {
+      items.add((
+        icon: Icons.playlist_add,
+        title: '$missing categories not in this file',
+        detail: 'Add the rest of the Australian chart of accounts',
+        color: context.tint.bas,
+        fix: null,
+      ));
+    }
     for (final bill in recurring) {
       final next = bill.expectedNext;
       items.add((
@@ -108,15 +117,6 @@ class SmartChecksCard extends StatelessWidget {
         detail: '${bill.label} · about ${money(bill.typicalAmount)}'
             '${next == null ? '' : ' · next around ${_day(next)}'}',
         color: context.tint.reports,
-        fix: null,
-      ));
-    }
-    if (missing > 0) {
-      items.add((
-        icon: Icons.playlist_add,
-        title: '$missing categories not in this file',
-        detail: 'Add the rest of the Australian chart of accounts',
-        color: context.tint.bas,
         fix: null,
       ));
     }
