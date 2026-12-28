@@ -1,5 +1,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Photographing receipts. ML Kit reads the text on the device; nothing is
+         uploaded. The feature is optional so devices without a camera can still
+         install BAS Mate and type expenses in. -->
+    <uses-permission android:name="android.permission.CAMERA"/>
+    <uses-feature android:name="android.hardware.camera" android:required="false"/>
     <application
         android:label="BAS Mate"
         android:name="${applicationName}"

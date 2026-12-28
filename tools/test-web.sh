@@ -182,7 +182,7 @@ if [ -n "$TESS_SIZE" ] && [ "$TESS_SIZE" -lt "$TESS_BUDGET" ]; then
 else
   fail "web/tesseract is missing or over the 16 MB budget"
 fi
-for f in tesseract.min.js worker.min.js tesseract-core-simd.wasm.js tesseract-core.wasm.js eng.traineddata.gz; do
+for f in tesseract.min.js worker.min.js tesseract-core-simd-lstm.wasm.js tesseract-core-lstm.wasm.js eng.traineddata.gz; do
   if [ -s "web/tesseract/$f" ]; then pass "web/tesseract/$f is non-empty"; else fail "web/tesseract/$f missing/empty"; fi
 done
 if gunzip -t web/tesseract/eng.traineddata.gz 2>/dev/null; then

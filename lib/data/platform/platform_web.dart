@@ -6,7 +6,6 @@ import 'dart:convert';
 import 'dart:math';
 import 'dart:typed_data';
 
-import 'package:sqlite3/common.dart';
 import 'package:sqlite3/wasm.dart';
 
 import 'fs.dart';

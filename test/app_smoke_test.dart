@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:bas_mate/app.dart';
 import 'package:bas_mate/data/app_controller.dart';

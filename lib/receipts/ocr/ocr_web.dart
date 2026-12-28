@@ -70,6 +70,9 @@ Future<OcrResult> readReceiptText(
       ..setProperty('workerPath'.toJS, 'tesseract/worker.min.js'.toJS)
       ..setProperty('corePath'.toJS, 'tesseract/'.toJS)
       ..setProperty('langPath'.toJS, 'tesseract/'.toJS)
+      // Keep the worker same-origin: a blob: worker cannot importScripts the
+      // core from the site root in every browser.
+      ..setProperty('workerBlobURL'.toJS, false.toJS)
       ..setProperty('gzip'.toJS, true.toJS);
 
     if (onProgress != null) {

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/app_controller.dart';
 import 'calculator/calculator_screen.dart';
+import 'records/transaction_editor.dart';
 import 'home/bas_screen.dart';
 import 'records/records_screen.dart';
 import 'reports/reports_screen.dart';
@@ -18,6 +19,30 @@ class AppShell extends StatefulWidget {
 
 class _AppShellState extends State<AppShell> {
   int _index = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    // The web manifest advertises shortcuts as `?screen=…`; honour them when
+    // the app is launched from the home screen.
+    final screen = Uri.base.queryParameters['screen'];
+    var openEditor = false;
+    switch (screen) {
+      case 'bas':
+        _index = 0;
+      case 'records':
+        _index = 1;
+      case 'add-expense':
+        _index = 1;
+        openEditor = true;
+    }
+    if (openEditor) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        showTxnEditor(context, widget.controller, kind: 'expenses');
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {

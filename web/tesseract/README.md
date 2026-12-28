@@ -13,8 +13,8 @@ Tesseract.js is Apache-2.0. `eng.traineddata` comes from the Tesseract
 | --- | --- | --- |
 | `tesseract.min.js` | Tesseract.js **6.0.1**, browser UMD bundle | `https://cdn.jsdelivr.net/npm/tesseract.js@6.0.1/dist/tesseract.min.js` |
 | `worker.min.js` | Tesseract.js **6.0.1**, worker script | `https://cdn.jsdelivr.net/npm/tesseract.js@6.0.1/dist/worker.min.js` |
-| `tesseract-core-simd.wasm.js` | tesseract.js-core **6.1.2**, SIMD build | `https://cdn.jsdelivr.net/npm/tesseract.js-core@6.1.2/tesseract-core-simd.wasm.js` |
-| `tesseract-core.wasm.js` | tesseract.js-core **6.1.2**, non-SIMD fallback | `https://cdn.jsdelivr.net/npm/tesseract.js-core@6.1.2/tesseract-core.wasm.js` |
+| `tesseract-core-simd-lstm.wasm.js` | tesseract.js-core **6.1.2**, SIMD + LSTM core (the one a `tessdata_fast` model needs) | `https://cdn.jsdelivr.net/npm/tesseract.js-core@6.1.2/tesseract-core-simd-lstm.wasm.js` |
+| `tesseract-core-lstm.wasm.js` | tesseract.js-core **6.1.2**, non-SIMD LSTM fallback for older CPUs | `https://cdn.jsdelivr.net/npm/tesseract.js-core@6.1.2/tesseract-core-lstm.wasm.js` |
 | `eng.traineddata.gz` | `tessdata_fast` `eng.traineddata` @ `main`, gzipped locally | `https://github.com/tesseract-ocr/tessdata_fast/raw/main/eng.traineddata` |
 
 `tesseract.js@6.0.1` declares a dependency on `tesseract.js-core@^6.0.0`; the
@@ -22,14 +22,21 @@ core files above are the 6.1.2 build of that same major, which is the version
 `worker.min.js` resolves from its default CDN path. They are API compatible
 (the SIMD and non-SIMD variants are selected automatically by the worker).
 
-Sizes (total ≈ 11.6 MB, under the 16 MB budget):
+**The `-lstm` cores are the required ones.** `worker.min.js` asks for
+`tesseract-core-simd-lstm.wasm.js` whenever the model is LSTM-only, which every
+`tessdata_fast`/`tessdata_best` model is. Shipping only the non-LSTM cores
+(`tesseract-core-simd.wasm.js`) makes recognition fail with an `importScripts`
+NetworkError. The non-LSTM variants were therefore dropped to stay inside the
+size budget.
+
+Sizes (total ≈ 9.7 MB, under the 16 MB budget):
 
 | File | Size |
 | --- | --- |
 | `tesseract.min.js` | 62 KB |
 | `worker.min.js` | 111 KB |
-| `tesseract-core-simd.wasm.js` | 4.75 MB |
-| `tesseract-core.wasm.js` | 4.75 MB |
+| `tesseract-core-simd-lstm.wasm.js` | 3.8 MB |
+| `tesseract-core-lstm.wasm.js` | 3.8 MB |
 | `eng.traineddata.gz` | 1.97 MB (4.11 MB uncompressed) |
 
 ## Regenerating

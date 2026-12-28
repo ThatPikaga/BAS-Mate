@@ -29,11 +29,27 @@ android {
         versionName = flutter.versionName
     }
 
+    lint {
+        // Android lint (AGP 8.x) crashes on JavaDoc inside some plugin sources
+        // with a JavaDocParser NoSuchMethodError, which fails the release build
+        // for a reason unrelated to this app. `flutter analyze` and the test
+        // suite are our static checks.
+        checkReleaseBuilds = false
+        abortOnError = false
+    }
+
     buildTypes {
         release {
             // TODO: Add your own signing config for the release build.
             // Signing with the debug keys for now, so `flutter run --release` works.
             signingConfig = signingConfigs.getByName("debug")
+            // Shrink the APK, with the ML Kit keep rules in proguard-rules.pro.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
         }
     }
 }

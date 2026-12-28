@@ -50,8 +50,9 @@ var PRECACHE_URLS = [
   'assets/rules.json',
   'tesseract/tesseract.min.js',
   'tesseract/worker.min.js',
-  'tesseract/tesseract-core-simd.wasm.js',
-  'tesseract/tesseract-core.wasm.js',
+  // The `-lstm` cores are what tesseract.js@6 asks for with a tessdata model.
+  'tesseract/tesseract-core-simd-lstm.wasm.js',
+  'tesseract/tesseract-core-lstm.wasm.js',
   'tesseract/eng.traineddata.gz'
 ];
 

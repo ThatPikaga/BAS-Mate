@@ -139,6 +139,14 @@ class AppController extends ChangeNotifier {
     return added;
   }
 
+  /// Attaches a photo to a row that already exists.
+  void attachReceipt(String kind, int rowId, Uint8List bytes) {
+    _guard(() {
+      _requireDb().setAttachment(_requireWorksheet(), kind, rowId, bytes);
+      _reloadData();
+    });
+  }
+
   /// The photo stored with an expense row, if any.
   Uint8List? attachmentFor(String kind, int rowId) {
     final ws = _worksheet;

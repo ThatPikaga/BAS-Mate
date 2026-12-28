@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/abn.dart';
 import '../../data/app_controller.dart';
 import '../../data/au_categories.dart';
+import '../../data/platform/web_app.dart';
 import '../../data/qbs_database.dart';
 import '../../receipts/models.dart';
 import '../exporters.dart';
@@ -168,6 +169,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 caption: 'The “up to date” part of the app',
               ),
               _ratesCard(context),
+              if (webAppHosted) ...[
+                const SectionHeading(
+                  'This browser',
+                  caption: 'Where your books are kept on the web',
+                ),
+                _webCard(context),
+              ],
               const SectionHeading('About'),
               _settingsCard(
                 context,
@@ -322,6 +330,53 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   fontSize: 12.5, fontWeight: FontWeight.w700)),
         ],
       ),
+    );
+  }
+
+  Widget _webCard(BuildContext context) {
+    final origin = webAppOrigin;
+    return _settingsCard(
+      context,
+      children: [
+        _tile(
+          context,
+          icon: webAppStandalone
+              ? Icons.check_circle_outline
+              : Icons.add_to_home_screen_outlined,
+          title: webAppStandalone
+              ? 'Running as an installed app'
+              : 'Install on this phone',
+          subtitle: webAppStandalone
+              ? 'Open it from your home screen, works offline'
+              : webAppInstallAvailable
+                  ? 'Add BAS Mate to your home screen'
+                  : 'Use your browser menu → Add to Home screen',
+          onTap: () async {
+            if (webAppInstallAvailable) {
+              final result = await promptWebInstall();
+              if (!context.mounted) return;
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text(result == 'accepted'
+                      ? 'Installing — look for BAS Mate on your home screen'
+                      : 'Install dismissed'),
+                ),
+              );
+            } else {
+              await openInstallHelp();
+            }
+          },
+        ),
+        _tile(
+          context,
+          icon: Icons.storage_outlined,
+          title: 'Stored in this browser',
+          subtitle: origin == null
+              ? 'Your .qbs files live in this site\'s storage'
+              : '$origin — clearing site data deletes your books',
+          onTap: () => showDataFilesSheet(context, controller),
+        ),
+      ],
     );
   }
 
