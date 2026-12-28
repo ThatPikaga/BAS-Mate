@@ -19,14 +19,22 @@
 
 ## Install
 
-**Web app (Android and iOS, no store)** — download the latest release, unzip it,
-and serve the folder over HTTPS:
+**Web app (Android and iOS, no store)** — download the release zip, unzip it,
+and serve the folder:
 
-```
-BAS-Mate-0.1.0-web.zip   ->  unzip, then:  python3 tools/serve.py
+```bash
+unzip BAS-Mate-0.1.0-web.zip -d bas-mate
+cd bas-mate
+python3 -m http.server 8080      # then open http://localhost:8080
 ```
 
-The server prints a QR code. Scan it, then add the app to your home screen:
+The folder is plain static files, so it also goes straight onto any host
+(Cloudflare Pages, Netlify, a web server of your own) for a permanent address.
+To install on a phone the page must be served over **HTTPS with a trusted
+certificate** — on a LAN address or an IP the browser will not install it. See
+Hosting under [Setup & Local Development](#setup--local-development).
+
+Then add the app to your home screen:
 
 - **Android / Chrome** — ⋮ menu → **Install app**
 - **iOS / Safari** — **Share** → **Add to Home Screen** (Safari only)
