@@ -3,6 +3,9 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/abn.dart';
 import '../../data/app_controller.dart';
+import '../../data/au_categories.dart';
+import '../../data/qbs_database.dart';
+import '../../receipts/models.dart';
 import '../exporters.dart';
 import '../import_export.dart';
 import '../theme/app_theme.dart';
@@ -129,6 +132,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                 ],
               ),
+              if (ws != null) ...[
+                const SectionHeading(
+                  'Categories',
+                  caption: 'The Australian chart of accounts',
+                ),
+                _chartOfAccountsCard(context, ws),
+              ],
               const SectionHeading('Appearance'),
               SectionCard(
                 padding: const EdgeInsets.all(12),
@@ -310,6 +320,61 @@ class _SettingsScreenState extends State<SettingsScreen> {
           Text(value,
               style: context.text.bodyMedium!.copyWith(
                   fontSize: 12.5, fontWeight: FontWeight.w700)),
+        ],
+      ),
+    );
+  }
+
+  Widget _chartOfAccountsCard(BuildContext context, Worksheet ws) {
+    final missing = controller.missingPresetCount;
+    final total = presetsFor(CategoryTypes.expense).length;
+    return SectionCard(
+      padding: const EdgeInsets.fromLTRB(15, 13, 15, 13),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.playlist_add_check,
+                  size: 19, color: context.tint.bas),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  missing == 0
+                      ? 'All $total expense categories are in this file'
+                      : '$missing of $total expense categories are missing',
+                  style: context.text.bodySmall!.copyWith(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: context.scheme.onSurface,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Fuel, tools, tolls, bank fees, insurance, home office and the rest — '
+            'each with the right GST treatment for the BAS.',
+            style: context.text.bodySmall!.copyWith(fontSize: 11.5, height: 1.35),
+          ),
+          if (missing > 0) ...[
+            const SizedBox(height: 10),
+            FilledButton.tonalIcon(
+              onPressed: () {
+                final added = controller.seedChartOfAccounts();
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(added == 0
+                        ? 'Nothing to add — the file is already up to date'
+                        : 'Added $added categor${added == 1 ? 'y' : 'ies'}'),
+                  ),
+                );
+              },
+              icon: const Icon(Icons.add, size: 18),
+              label: Text('Add the $missing missing categories'),
+            ),
+          ],
         ],
       ),
     );

@@ -2,10 +2,16 @@ import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../core/automation.dart' as automation;
 import '../core/bas.dart' as bas;
 import '../core/reports.dart' as reports;
 import '../core/rules.dart';
+import '../receipts/categoriser.dart';
+import '../receipts/decision.dart';
+import '../receipts/models.dart';
+import '../receipts/receipt_parser.dart';
 import 'app_config.dart';
+import 'au_categories.dart';
 import 'app_paths.dart';
 import 'platform/fs.dart';
 import 'qbs_database.dart';
@@ -26,6 +32,7 @@ class AppController extends ChangeNotifier {
   Worksheet? _worksheet;
   int _selectedQuarter = 0;
   bool _busy = false;
+  Set<int> _attachedExpenseIds = {};
   bool _initialised = false;
   String? _lastError;
 
@@ -68,6 +75,198 @@ class AppController extends ChangeNotifier {
   List<String> get warnings => _warnings;
   bas.AnnualCheck? get annualCheck => _annualCheck;
   Map<int, double> get quarterNet => _quarterNet;
+
+  /// Expense rows that have a receipt photo stored with them.
+  bool hasAttachment(int rowId) => _attachedExpenseIds.contains(rowId);
+
+  // ---- compliance / automation ----------------------------------------
+  /// The next BAS lodgment date for the open worksheet.
+  automation.BasDeadline? get nextBasDeadline {
+    final ws = _worksheet;
+    if (ws == null) return null;
+    return automation.nextBasDeadline(ws.taxYear);
+  }
+
+  /// Repeating bills the app noticed in the ledger.
+  List<automation.RecurringExpense> get recurringExpenses =>
+      automation.findRecurringExpenses(_expenses);
+
+  /// GST mistakes worth fixing before the BAS is lodged.
+  List<automation.GstAnomaly> get gstAnomalies =>
+      automation.gstAnomalies(_expenses, gstRate: rules.gstRate);
+
+  List<automation.QuarterCoverage> get quarterCoverage {
+    final ws = _worksheet;
+    if (ws == null) return const [];
+    return automation.quarterCoverage(
+      income: _income,
+      expenses: _expenses,
+      taxYear: ws.taxYear,
+    );
+  }
+
+  /// GST rate for the open worksheet (stored per file, defaults to 10%).
+  double get worksheetGstRate {
+    final ws = _worksheet;
+    if (ws == null) return rules.gstRate;
+    final gst = ws.gst;
+    if (gst <= 0) return rules.gstRate;
+    return gst <= 1 ? gst : gst / 100;
+  }
+
+  /// Categories the built-in chart of accounts would add to this worksheet.
+  int get missingPresetCount {
+    final ws = _worksheet;
+    final db = _db;
+    if (ws == null || db == null) return 0;
+    final existing = {
+      for (final name in categoryNames(CategoryTypes.expense))
+        name.toLowerCase(),
+    };
+    var missing = 0;
+    for (final preset in presetsFor(CategoryTypes.expense)) {
+      if (!existing.contains(preset.name.toLowerCase())) missing++;
+    }
+    return missing;
+  }
+
+  /// Adds the Australian chart of accounts to the open worksheet.
+  int seedChartOfAccounts() {
+    final ws = _requireWorksheet();
+    final db = _requireDb();
+    final added = db.seedPresetCategories(ws);
+    _reloadData();
+    return added;
+  }
+
+  /// The photo stored with an expense row, if any.
+  Uint8List? attachmentFor(String kind, int rowId) {
+    final ws = _worksheet;
+    final db = _db;
+    if (ws == null || db == null) return null;
+    return db.attachment(ws, kind, rowId);
+  }
+
+  /// Runs the parser and classifier over OCR text so the review screen has a
+  /// complete proposal. Nothing is written until the person confirms.
+  ReceiptReviewArgs prepareReceipt({
+    required String rawText,
+    required Uint8List? imageBytes,
+    String imageMime = 'image/jpeg',
+    OcrResult? ocr,
+    DateTime? now,
+  }) {
+    final receipt = parseReceipt(rawText, now: now);
+    final known = categoryNames(CategoryTypes.expense);
+    final history = _db?.merchantHistory() ?? const <Classification>[];
+    final suggestion = classifyExpense(
+      merchant: receipt.merchant,
+      abn: receipt.abn,
+      text: rawText,
+      amount: receipt.total,
+      knownCategories: known,
+      history: history,
+    );
+
+    final alternatives = <Classification>[];
+    for (final name in suggestion.alternatives) {
+      final preset = presetByName(name);
+      if (preset == null) {
+        alternatives.add(Classification(category: name));
+      } else {
+        alternatives.add(Classification(
+          category: preset.name,
+          categoryType: preset.type,
+          expenseType: preset.expenseType,
+          incomeType: preset.incomeType,
+          includesGst: preset.includesGst,
+          confidence: 0.4,
+          reason: preset.note,
+        ));
+      }
+    }
+
+    Map<String, Object?>? duplicate;
+    if (_db != null && _worksheet != null &&
+        receipt.date != null && receipt.total != null && receipt.total! > 0) {
+      duplicate = _db!.findDuplicateExpense(
+        _worksheet!,
+        date: receipt.date!,
+        amount: receipt.total!,
+        category: suggestion.category,
+      );
+    }
+
+    final hints = automation.receiptHints(
+      merchant: receipt.merchant,
+      amount: receipt.total,
+      category: suggestion.category,
+      expenseType: suggestion.expenseType,
+      hasImage: imageBytes != null,
+      taxYear: _worksheet?.taxYear ?? 0,
+    );
+
+    return ReceiptReviewArgs(
+      receipt: receipt,
+      ocr: ocr,
+      imageBytes: imageBytes,
+      imageMime: imageMime,
+      suggestion: suggestion,
+      alternatives: alternatives,
+      knownCategories: known,
+      gstRate: worksheetGstRate,
+      duplicate: duplicate,
+      hints: hints,
+    );
+  }
+
+  /// Saves a confirmed receipt as an expense and remembers the merchant.
+  /// Returns the new row id, or null when it could not be added.
+  int? addExpenseFromReceipt(
+    ReceiptDecision decision, {
+    Uint8List? image,
+    String? merchant,
+  }) {
+    int? rowId;
+    _guard(() {
+      final ws = _requireWorksheet();
+      final db = _requireDb();
+      rowId = db.addTransaction(ws, 'expenses', {
+        'entry_date': bas.isoDate(decision.date),
+        'expense_category': decision.category,
+        'expense_type': decision.expenseType,
+        'amount': decision.amount,
+        'business_use': decision.businessUse,
+        'notes': decision.notes,
+      });
+      if (image != null && decision.attachImage) {
+        db.setAttachment(ws, 'expenses', rowId!, image);
+      }
+      final name = (merchant ?? '').trim();
+      if (name.isNotEmpty) {
+        db.rememberMerchant(
+          merchant: name,
+          category: decision.category,
+          expenseType: decision.expenseType,
+          includesGst: !ExpenseTypes.noGstCredit(decision.expenseType),
+          businessUse: decision.businessUse,
+        );
+      }
+      _reloadData();
+    });
+    return rowId;
+  }
+
+  /// Deletes an expense and its stored photo.
+  void deleteExpenseWithAttachment(int rowId) {
+    _guard(() {
+      final db = _requireDb();
+      final ws = _requireWorksheet();
+      db.setAttachment(ws, 'expenses', rowId, null);
+      db.deleteTransaction(ws, 'expenses', rowId);
+      _reloadData();
+    });
+  }
 
   bool get hasWorksheet => _worksheet != null && _db != null;
   bool get needsSetup => _worksheets.isEmpty;
@@ -225,13 +424,16 @@ class AppController extends ChangeNotifier {
       fs: paths.fs,
     );
     try {
-      db.createWorksheet(
+      final first = db.createWorksheet(
         businessName: businessName,
         abn: abn,
         taxYear: taxYear,
         gst: gst,
         copyCategories: copyCategories,
       );
+      // A brand new file starts with the full Australian chart of accounts;
+      // categories already copied from a previous year are left alone.
+      if (copyCategories) db.seedPresetCategories(first);
     } finally {
       db.close();
     }
@@ -256,6 +458,7 @@ class AppController extends ChangeNotifier {
       gst: gst,
       copyCategories: copyCategories,
     );
+    if (copyCategories) db.seedPresetCategories(created);
     _worksheets = db.worksheets();
     openWorksheet(created);
     return created;
@@ -452,12 +655,14 @@ class AppController extends ChangeNotifier {
       _warnings = [];
       _annualCheck = null;
       _quarterNet = {1: 0, 2: 0, 3: 0, 4: 0};
+      _attachedExpenseIds = {};
       if (notify) notifyListeners();
       return;
     }
 
     _income = db.transactions(ws, 'income');
     _expenses = db.transactions(ws, 'expenses');
+    _attachedExpenseIds = db.rowsWithAttachments(ws, 'expenses');
     _wages = db.transactions(ws, 'wages');
     _extras = db.transactions(ws, 'extras');
     _categories = db.transactions(ws, 'categories');

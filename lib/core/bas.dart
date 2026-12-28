@@ -263,13 +263,18 @@ Map<String, double> _computeQuarter({
     final isCapital = type.contains('capital') &&
         !type.contains('non-capital') &&
         !type.contains('non capital');
-    final isGstFree = type.contains('gst-free') || type.contains('gst free');
+    // GST-free and input-taxed purchases carry no GST credit and are left out
+    // of G11 (the ATO asks for purchases that include GST).
+    final noGstCredit = type.contains('gst-free') ||
+        type.contains('gst free') ||
+        type.contains('input-taxed') ||
+        type.contains('input taxed');
     if (isCapital) {
       out['G10'] = out['G10']! + businessCost;
-    } else if (!isGstFree) {
+    } else if (!noGstCredit) {
       out['G11'] = out['G11']! + businessCost;
     }
-    if (!isGstFree) out['1B'] = out['1B']! + gst;
+    if (!noGstCredit) out['1B'] = out['1B']! + gst;
   }
 
   // ---- wages ----

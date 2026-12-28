@@ -8,6 +8,7 @@ import '../exporters.dart';
 import '../home/extras_sheet.dart';
 import '../records/transaction_editor.dart';
 import '../settings/worksheet_sheets.dart';
+import 'insights.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
 import '../widgets/period_bar.dart';
@@ -125,6 +126,8 @@ class BasScreen extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         _HeroCard(controller: controller, values: v),
+                        const SizedBox(height: 10),
+                        DeadlineCard(controller: controller),
                         const SizedBox(height: 14),
                         _quickActions(context),
                         if (!hasRows) ...[
@@ -143,6 +146,7 @@ class BasScreen extends StatelessWidget {
                           ),
                         ],
                         const SizedBox(height: 10),
+                        SmartChecksCard(controller: controller),
                         for (final group in bas.basGroups)
                           _GroupCard(
                             controller: controller,

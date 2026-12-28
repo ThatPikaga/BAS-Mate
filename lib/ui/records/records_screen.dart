@@ -475,6 +475,7 @@ class _RecordsScreenState extends State<RecordsScreen> {
       'expenses' => [
           date,
           '${use.toStringAsFixed(0)}% business',
+          if (widget.controller.hasAttachment(id)) 'receipt attached',
           if (notes.isNotEmpty) notes,
         ].join('  ·  '),
       _ => [

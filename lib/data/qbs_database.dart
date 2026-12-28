@@ -366,8 +366,8 @@ class QbsDatabase {
     final use = businessUse == null || businessUse == ''
         ? 100.0
         : asDouble(businessUse, 100);
-    final type = (expenseType ?? '').toLowerCase();
-    final noGst = type.contains('gst-free') || type.contains('gst free');
+    // GST-free and input-taxed purchases both produce no 1B credit.
+    final noGst = ExpenseTypes.noGstCredit(expenseType);
     final gst = noGst ? 0.0 : roundCents(amount * gstRate / (1 + gstRate));
     return (
       businessUse: use,
@@ -787,6 +787,17 @@ class QbsDatabase {
     final value = rows.first['attachment'];
     if (value is Uint8List) return value;
     return null;
+  }
+
+  /// Row ids that have a photo attached, without loading the images.
+  Set<int> rowsWithAttachments(Worksheet ws, String kind) {
+    final table = _table(ws, kind);
+    if (!_has(table) || !_cols(table).contains('attachment')) return {};
+    final rows = _db.select(
+      'SELECT id FROM "$table" '
+      'WHERE attachment IS NOT NULL AND length(attachment) > 0',
+    );
+    return {for (final row in rows) asInt(row['id'])};
   }
 
   /// Estimates the stored size of one attachment without returning it.
