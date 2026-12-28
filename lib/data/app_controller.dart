@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
@@ -9,6 +7,7 @@ import '../core/reports.dart' as reports;
 import '../core/rules.dart';
 import 'app_config.dart';
 import 'app_paths.dart';
+import 'platform/fs.dart';
 import 'qbs_database.dart';
 import 'rules_repository.dart';
 
@@ -114,7 +113,7 @@ class AppController extends ChangeNotifier {
 
     final files = paths.dataFiles();
     var target = config.activeFile;
-    if (target == null || !File(target).existsSync()) {
+    if (target == null || !paths.fs.exists(target)) {
       target = files.isEmpty ? null : files.first.path;
     }
     if (target != null) {
@@ -143,7 +142,8 @@ class AppController extends ChangeNotifier {
     final opened = QbsDatabase.open(
       path,
       readOnly: false,
-      backupsDir: paths.backupsDir.path,
+      backupsDir: paths.backupsDir,
+      fs: paths.fs,
     );
     _db?.close();
     _db = opened;
@@ -217,11 +217,12 @@ class AppController extends ChangeNotifier {
     bool copyCategories = true,
   }) async {
     var target = paths.defaultQbsPath;
-    if (File(target).existsSync()) target = paths.uniqueDataPath('BAS Mate.qbs');
+    if (paths.fs.exists(target)) target = paths.uniqueDataPath('BAS Mate.qbs');
     final db = QbsDatabase.open(
       target,
       readOnly: false,
-      backupsDir: paths.backupsDir.path,
+      backupsDir: paths.backupsDir,
+      fs: paths.fs,
     );
     try {
       db.createWorksheet(
@@ -292,17 +293,19 @@ class AppController extends ChangeNotifier {
   // ---- importing / switching / deleting files --------------------------
   /// Returns the number of worksheets found in the imported file.
   int importQbs(Uint8List bytes, String fileName) {
-    final temp = paths.tempFile('import-${DateTime.now().microsecondsSinceEpoch}.qbs');
+    final fs = paths.fs;
+    final temp = paths.tempFile(
+        'import-${DateTime.now().microsecondsSinceEpoch}.qbs');
     try {
-      temp.writeAsBytesSync(bytes);
-      final found = QbsDatabase.inspect(temp.path);
+      fs.writeBytes(temp, bytes);
+      final found = QbsDatabase.inspect(fs, temp);
       final destination = paths.uniqueDataPath(
           fileName.isEmpty ? 'Imported.qbs' : fileName);
-      File(destination).writeAsBytesSync(bytes);
+      fs.writeBytes(destination, bytes);
       openFile(destination);
       return found.length;
     } finally {
-      if (temp.existsSync()) temp.deleteSync();
+      fs.delete(temp);
     }
   }
 
@@ -311,29 +314,32 @@ class AppController extends ChangeNotifier {
     return db.backup();
   }
 
-  List<File> backups() => paths.backupFiles();
-  List<File> dataFiles() => paths.dataFiles();
+  List<AppFile> backups() => paths.backupFiles();
+  List<AppFile> dataFiles() => paths.dataFiles();
 
-  void restoreBackup(File backup) {
+  void restoreBackup(AppFile backup) {
     final db = _requireDb();
     final active = _activePath;
     if (active == null) throw StateError('No data file is open');
+    final fs = paths.fs;
     // Keep a safety copy of what is being replaced.
-    final safety = File(
-      '${paths.backupsDir.path}${Platform.pathSeparator}'
-      '${_stem(active)}-before-restore-${DateTime.now().millisecondsSinceEpoch}.qbs',
+    final safety = joinPath(
+      paths.backupsDir,
+      '${_stem(active)}-before-restore-'
+          '${DateTime.now().millisecondsSinceEpoch}.qbs',
     );
     db.backup();
     db.close();
     _db = null;
-    File(active).copySync(safety.path);
-    backup.copySync(active);
+    fs.copy(active, safety);
+    fs.externalWrite(safety);
+    fs.copy(backup.path, active);
     _open(active);
     _lastError = null;
     notifyListeners();
   }
 
-  void deleteDataFile(File file) {
+  void deleteDataFile(AppFile file) {
     final isActive = file.path == _activePath;
     if (isActive) {
       _db?.close();
@@ -342,7 +348,7 @@ class AppController extends ChangeNotifier {
       _worksheet = null;
       _worksheets = [];
     }
-    if (file.existsSync()) file.deleteSync();
+    paths.fs.delete(file.path);
     if (isActive) {
       final remaining = paths.dataFiles();
       if (remaining.isNotEmpty) {
@@ -362,7 +368,7 @@ class AppController extends ChangeNotifier {
   }
 
   String _stem(String path) {
-    final name = path.split(Platform.pathSeparator).last;
+    final name = path.split('/').last;
     final dot = name.lastIndexOf('.');
     return dot > 0 ? name.substring(0, dot) : name;
   }
@@ -533,11 +539,15 @@ class AppController extends ChangeNotifier {
   String reportCsv(reports.ReportResult report) => reports.reportCsv(report);
 
   /// Writes a text export into the app's exports folder and returns the file.
-  File writeExport(String fileName, String contents) {
+  AppFile writeExport(String fileName, String contents) {
     final safe = fileName.replaceAll(RegExp(r'[\\/:*?"<>|]'), '-');
-    final file = File('${paths.exportsDir.path}${Platform.pathSeparator}$safe');
-    file.writeAsStringSync(contents);
-    return file;
+    final path = joinPath(paths.exportsDir, safe);
+    paths.fs.writeString(path, contents);
+    return AppFile(
+      path: path,
+      size: contents.length,
+      modified: DateTime.now(),
+    );
   }
 
   // ---- rates / theme ---------------------------------------------------

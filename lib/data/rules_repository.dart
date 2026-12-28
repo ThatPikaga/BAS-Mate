@@ -1,7 +1,7 @@
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:flutter/services.dart' show rootBundle;
+import 'package:http/http.dart' as http;
 
 import '../core/rules.dart';
 import 'app_paths.dart';
@@ -9,6 +9,9 @@ import 'app_paths.dart';
 const String rulesUrl =
     'https://raw.githubusercontent.com/ThatPikaga/OpenAusBAS/master/rules.json';
 
+/// Loads the ATO rate table: a user-updated copy on disk wins, otherwise the
+/// table bundled with the app. Works identically on the phone and in a
+/// browser.
 class RulesRepository {
   final AppPaths paths;
 
@@ -18,8 +21,8 @@ class RulesRepository {
     AtoRules? best;
     try {
       final override = paths.rulesOverrideFile;
-      if (override.existsSync()) {
-        final data = jsonDecode(await override.readAsString());
+      if (paths.fs.exists(override)) {
+        final data = jsonDecode(paths.fs.readString(override));
         if (data is Map<String, dynamic> && AtoRules.isValid(data)) {
           best = AtoRules(data);
         }
@@ -44,33 +47,31 @@ class RulesRepository {
   }
 
   /// Fetches the project's rate table. Returns true when a newer table was saved.
-  Future<bool> checkForUpdate({Duration timeout = const Duration(seconds: 10)}) async {
-    final client = HttpClient();
-    try {
-      client.connectionTimeout = timeout;
-      final request = await client.getUrl(Uri.parse(rulesUrl));
-      request.headers.set(HttpHeaders.userAgentHeader, 'BAS Mate');
-      final response = await request.close().timeout(timeout);
-      if (response.statusCode != 200) {
-        throw HttpException('ATO rates server returned ${response.statusCode}');
-      }
-      final text = await response.transform(utf8.decoder).join().timeout(timeout);
-      final data = jsonDecode(text);
-      if (data is! Map<String, dynamic> || !AtoRules.isValid(data)) {
-        throw const FormatException('The downloaded rate table is malformed');
-      }
-      final current = await load();
-      if ((data['checked_on']?.toString() ?? '')
-              .compareTo(current.checkedOn) <=
-          0) {
-        return false;
-      }
-      final file = paths.rulesOverrideFile;
-      if (!file.parent.existsSync()) file.parent.createSync(recursive: true);
-      await file.writeAsString(const JsonEncoder.withIndent('  ').convert(data));
-      return true;
-    } finally {
-      client.close(force: true);
+  Future<bool> checkForUpdate({
+    Duration timeout = const Duration(seconds: 10),
+  }) async {
+    final response = await http
+        .get(
+          Uri.parse(rulesUrl),
+          headers: const {'User-Agent': 'BAS Mate'},
+        )
+        .timeout(timeout);
+    if (response.statusCode != 200) {
+      throw Exception('Rates server returned ${response.statusCode}');
     }
+    final data = jsonDecode(utf8.decode(response.bodyBytes));
+    if (data is! Map<String, dynamic> || !AtoRules.isValid(data)) {
+      throw const FormatException('The downloaded rate table is malformed');
+    }
+    final current = await load();
+    if ((data['checked_on']?.toString() ?? '').compareTo(current.checkedOn) <=
+        0) {
+      return false;
+    }
+    paths.fs.writeString(
+      paths.rulesOverrideFile,
+      const JsonEncoder.withIndent('  ').convert(data),
+    );
+    return true;
   }
 }

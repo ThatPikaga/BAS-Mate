@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -106,7 +104,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(
                           content: Text(
-                              'Backup written: ${path.split(Platform.pathSeparator).last}'),
+                              'Backup written: ${path.split('/').last}'),
                         ),
                       );
                     },

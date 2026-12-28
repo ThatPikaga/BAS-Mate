@@ -26,24 +26,27 @@ class SectionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = context.scheme;
-    final content = Container(
+    final shape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(radius),
+      side: BorderSide(
+        color: borderColor ??
+            context.tint.basHead.withValues(alpha: context.isDark ? 1 : 0.55),
+      ),
+    );
+    // The background is painted by Material (not a Container decoration) so
+    // ListTiles inside the card keep working ink splashes.
+    final body = Container(
       width: double.infinity,
       padding: padding,
-      decoration: BoxDecoration(
-        color: color ?? scheme.surface,
-        borderRadius: BorderRadius.circular(radius),
-        border: Border.all(color: borderColor ?? context.tint.basHead.withValues(alpha: context.isDark ? 1 : 0.55)),
-      ),
       child: child,
     );
-    if (onTap == null) return content;
     return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(radius),
-        child: content,
-      ),
+      color: color ?? scheme.surface,
+      shape: shape,
+      clipBehavior: Clip.antiAlias,
+      child: onTap == null
+          ? body
+          : InkWell(onTap: onTap, child: body),
     );
   }
 }

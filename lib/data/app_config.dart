@@ -1,9 +1,12 @@
 import 'dart:convert';
-import 'dart:io';
 
 import 'app_paths.dart';
+import 'platform/fs.dart';
 
-/// Small, human-readable preferences file kept in the app's support folder.
+/// Small, human-readable preferences file next to the ledger.
+///
+/// It lives in the virtual file system on both platforms, so the web build
+/// behaves exactly like the phone build.
 class AppConfig {
   String? activeFile;
   String themeMode; // system | light | dark
@@ -21,9 +24,9 @@ class AppConfig {
 
   static Future<AppConfig> load(AppPaths paths) async {
     try {
-      final file = paths.configFile;
-      if (!file.existsSync()) return AppConfig();
-      final data = jsonDecode(await file.readAsString());
+      final path = paths.configFile;
+      if (!paths.fs.exists(path)) return AppConfig();
+      final data = jsonDecode(paths.fs.readString(path));
       if (data is! Map<String, dynamic>) return AppConfig();
       return AppConfig(
         activeFile: data['activeFile'] as String?,
@@ -39,9 +42,8 @@ class AppConfig {
 
   Future<void> save(AppPaths paths) async {
     try {
-      final file = paths.configFile;
-      if (!file.parent.existsSync()) file.parent.createSync(recursive: true);
-      await file.writeAsString(
+      paths.fs.writeString(
+        paths.configFile,
         const JsonEncoder.withIndent('  ').convert({
           'activeFile': activeFile,
           'themeMode': themeMode,
@@ -50,7 +52,7 @@ class AppConfig {
           'onboardingComplete': onboardingComplete,
         }),
       );
-    } on FileSystemException {
+    } on FsException {
       // Preferences are a convenience; never let a failed write break the app.
     }
   }

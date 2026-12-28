@@ -1,13 +1,12 @@
-import 'dart:io';
-
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/abn.dart';
 import '../../core/rules.dart';
 import '../../data/app_controller.dart';
+import '../../data/platform/fs.dart';
 import '../../data/qbs_database.dart';
 import '../import_export.dart';
-import '../share.dart';
+import '../exporters.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
 import '../setup/worksheet_setup_page.dart';
@@ -286,7 +285,7 @@ Future<void> showDataFilesSheet(
 }
 
 class _DataFileTile extends StatelessWidget {
-  final File file;
+  final AppFile file;
   final bool active;
   final AppController controller;
 
@@ -298,8 +297,8 @@ class _DataFileTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final name = file.path.split(Platform.pathSeparator).last;
-    final size = (file.statSync().size / 1024).toStringAsFixed(0);
+    final name = file.name;
+    final size = (file.size / 1024).toStringAsFixed(0);
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Material(
@@ -349,7 +348,7 @@ class _DataFileTile extends StatelessWidget {
                 ),
                 IconButton(
                   icon: const Icon(Icons.ios_share, size: 19),
-                  onPressed: () => shareFile(file, subject: name),
+                  onPressed: () => shareStoredFile(controller, file),
                   tooltip: 'Share a copy',
                 ),
                 PopupMenuButton<String>(
@@ -420,7 +419,7 @@ Future<void> showBackupsSheet(
                             ScaffoldMessenger.of(ctx).showSnackBar(
                               SnackBar(
                                   content: Text(
-                                      'Backup written: ${path.split(Platform.pathSeparator).last}')),
+                                      'Backup written: ${path.split('/').last}')),
                             );
                           }
                         : null,
@@ -448,7 +447,7 @@ Future<void> showBackupsSheet(
 }
 
 class _BackupTile extends StatelessWidget {
-  final File file;
+  final AppFile file;
   final AppController controller;
   final VoidCallback onRestored;
 
@@ -460,12 +459,12 @@ class _BackupTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final name = file.path.split(Platform.pathSeparator).last;
-    final stat = file.statSync();
+    final name = file.name;
+    final modified = file.modified;
     final stamp =
-        '${stat.modified.day}/${stat.modified.month}/${stat.modified.year} '
-        '${stat.modified.hour.toString().padLeft(2, '0')}:'
-        '${stat.modified.minute.toString().padLeft(2, '0')}';
+        '${modified.day}/${modified.month}/${modified.year} '
+        '${modified.hour.toString().padLeft(2, '0')}:'
+        '${modified.minute.toString().padLeft(2, '0')}';
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.fromLTRB(13, 9, 4, 9),
@@ -490,7 +489,7 @@ class _BackupTile extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  '${(stat.size / 1024).toStringAsFixed(0)} KB  ·  $name',
+                  '${(file.size / 1024).toStringAsFixed(0)} KB  ·  $name',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: context.text.bodySmall!.copyWith(fontSize: 10.2),
@@ -500,7 +499,7 @@ class _BackupTile extends StatelessWidget {
           ),
           IconButton(
             icon: const Icon(Icons.ios_share, size: 18),
-            onPressed: () => shareFile(file, subject: name),
+            onPressed: () => shareStoredFile(controller, file),
             tooltip: 'Share backup',
           ),
           IconButton(

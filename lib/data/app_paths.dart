@@ -1,67 +1,48 @@
-import 'dart:io';
+import 'platform/fs.dart';
+import 'platform/platform.dart';
 
-import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
-
-/// The app's private folders. Nothing here needs storage permission: Android
-/// gives the app its own sandbox, and files leave it only when the person
-/// chooses Share or picks a `.qbs` to import.
+/// The app's private folders. Nothing here needs storage permission: native
+/// builds get their own sandbox, and the web build keeps everything inside the
+/// browser's IndexedDB for this site. Files leave only when the person shares
+/// or downloads one.
 class AppPaths {
-  final Directory root;
-  final Directory dataDir;
-  final Directory backupsDir;
-  final Directory exportsDir;
-  final Directory supportDir;
-  final Directory tempDir;
+  final AppFs fs;
 
-  AppPaths({
-    required this.root,
-    required this.dataDir,
-    required this.backupsDir,
-    required this.exportsDir,
-    required this.supportDir,
-    required this.tempDir,
-  });
+  AppPaths(this.fs);
+
+  String get root => fs.root;
+
+  String get dataDir => joinPath(root, 'data');
+  String get backupsDir => joinPath(root, 'backups');
+  String get exportsDir => joinPath(root, 'exports');
+
+  /// Universal, on both platforms, so a worksheet is portable.
+  String get configFile => joinPath(root, 'config.json');
+  String get rulesOverrideFile => joinPath(root, 'rules.json');
+
+  /// Scratch space for shares and imports. On the web this lives in the
+  /// virtual file system because the browser has no temp folder.
+  String get tempDir =>
+      fs.scratchDir.isEmpty ? joinPath(root, 'tmp') : fs.scratchDir;
+
+  String get defaultQbsPath => joinPath(dataDir, 'BAS Mate.qbs');
 
   static Future<AppPaths> resolve() async {
-    final documents = await getApplicationDocumentsDirectory();
-    final support = await getApplicationSupportDirectory();
-    final temp = await getTemporaryDirectory();
+    final fs = await createFs();
+    final paths = AppPaths(fs);
+    paths.ensureDirs();
+    return paths;
+  }
 
-    final root = Directory(p.join(documents.path, 'BAS Mate'));
-    final data = Directory(p.join(root.path, 'data'));
-    final backups = Directory(p.join(root.path, 'backups'));
-    final exports = Directory(p.join(root.path, 'exports'));
-    for (final dir in [root, data, backups, exports]) {
-      if (!dir.existsSync()) dir.createSync(recursive: true);
+  void ensureDirs() {
+    for (final dir in [root, dataDir, backupsDir, exportsDir]) {
+      fs.ensureDir(dir);
     }
-    return AppPaths(
-      root: root,
-      dataDir: data,
-      backupsDir: backups,
-      exportsDir: exports,
-      supportDir: support,
-      tempDir: temp,
-    );
   }
 
-  File get configFile => File(p.join(supportDir.path, 'bas_mate_config.json'));
+  List<AppFile> dataFiles() => fs.list(dataDir, suffix: '.qbs');
 
-  File get rulesOverrideFile => File(p.join(supportDir.path, 'rules.json'));
-
-  String get defaultQbsPath => p.join(dataDir.path, 'BAS Mate.qbs');
-
-  List<File> dataFiles() {
-    if (!dataDir.existsSync()) return [];
-    final files = dataDir
-        .listSync()
-        .whereType<File>()
-        .where((f) => f.path.toLowerCase().endsWith('.qbs'))
-        .toList();
-    files.sort(
-        (a, b) => b.statSync().modified.compareTo(a.statSync().modified));
-    return files;
-  }
+  List<AppFile> backupFiles() => fs.list(backupsDir, suffix: '.qbs');
 
   String uniqueDataPath(String fileName) {
     final safeName = fileName
@@ -71,27 +52,18 @@ class AppPaths {
     final base = safeName.toLowerCase().endsWith('.qbs')
         ? safeName
         : '$safeName.qbs';
-    var candidate = p.join(dataDir.path, base);
+    var candidate = joinPath(dataDir, base);
     var n = 1;
     final stem = base.substring(0, base.length - 4);
-    while (File(candidate).existsSync()) {
-      candidate = p.join(dataDir.path, '$stem ($n).qbs');
+    while (fs.exists(candidate)) {
+      candidate = joinPath(dataDir, '$stem ($n).qbs');
       n++;
     }
     return candidate;
   }
 
-  List<File> backupFiles() {
-    if (!backupsDir.existsSync()) return [];
-    final files = backupsDir
-        .listSync()
-        .whereType<File>()
-        .where((f) => f.path.toLowerCase().endsWith('.qbs'))
-        .toList();
-    files.sort(
-        (a, b) => b.statSync().modified.compareTo(a.statSync().modified));
-    return files;
+  String tempFile(String name) {
+    fs.ensureDir(tempDir);
+    return joinPath(tempDir, name);
   }
-
-  File tempFile(String name) => File(p.join(tempDir.path, name));
 }

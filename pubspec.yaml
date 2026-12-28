@@ -10,6 +10,9 @@ dependencies:
   file_picker: ^13.6.3
   flutter:
     sdk: flutter
+  google_mlkit_text_recognition: ^1.0.3
+  http: ^1.7.0
+  image_picker: ^1.2.4
   intl: ^0.20.3
   material_ui: ^1.14.0
   path: ^1.9.1
@@ -17,6 +20,7 @@ dependencies:
   share_plus: ^13.3.1
   sqlite3: ^3.9.4
   url_launcher: ^6.3.3
+  web: ^1.1.2
 
 dev_dependencies:
   flutter_test:

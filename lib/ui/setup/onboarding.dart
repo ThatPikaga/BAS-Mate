@@ -1,8 +1,7 @@
-import 'dart:io';
-
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/app_controller.dart';
+import '../../data/platform/fs.dart';
 import '../../data/demo_data.dart';
 import '../import_export.dart';
 import '../theme/app_theme.dart';
@@ -248,7 +247,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       if (count != null) {
         _toast('Imported $count worksheet${count == 1 ? '' : 's'}');
       }
-    } on FileSystemException catch (error) {
+    } on FsException catch (error) {
       if (mounted) _toast(error.message, isError: true);
     } catch (error) {
       if (mounted) {

@@ -1,4 +1,4 @@
-import 'dart:io';
+import 'dart:convert';
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/bas.dart' as bas;
 import '../core/reports.dart';
 import '../data/app_controller.dart';
+import '../data/platform/fs.dart';
 import 'theme/app_theme.dart';
 import 'share.dart';
 import 'widgets/common.dart';
@@ -17,6 +18,35 @@ String _stamp() {
   final now = DateTime.now();
   return '${now.year}${now.month.toString().padLeft(2, '0')}'
       '${now.day.toString().padLeft(2, '0')}';
+}
+
+/// Hands generated text to the person as a file: share sheet on Android,
+/// download in the browser.
+Future<void> _deliver(
+  AppController controller,
+  String fileName,
+  String contents, {
+  String? subject,
+}) async {
+  await shareBytes(
+    fileName: fileName,
+    bytes: utf8.encode(contents),
+    mime: mimeFor(fileName),
+    scratchDir: controller.paths.tempDir,
+  );
+}
+
+/// Shares a file that already lives in the app's storage (a backup, a data
+/// file) without the caller touching the file system abstraction.
+Future<void> shareStoredFile(AppController controller, AppFile file) async {
+  final fs = controller.paths.fs;
+  await fs.flush();
+  await shareBytes(
+    fileName: file.name,
+    bytes: fs.readBytes(file.path),
+    mime: mimeFor(file.name),
+    scratchDir: controller.paths.tempDir,
+  );
 }
 
 String basCsv(AppController controller) {
@@ -62,14 +92,11 @@ Future<void> shareBasCsvFile(AppController controller) async {
   final period = controller.isAnnual
       ? 'Annual'
       : 'Q${controller.selectedQuarter}';
-  final file = controller.writeExport(
+  await _deliver(
+    controller,
     'BAS ${_slug(ws.businessName)} ${ws.fy} $period.csv',
     basCsv(controller),
-  );
-  await shareFile(
-    file,
     subject: 'BAS ${ws.fy} $period — ${ws.businessName}',
-    fileName: file.path.split(Platform.pathSeparator).last,
   );
 }
 
@@ -86,14 +113,11 @@ Future<void> shareRecordsCsv(
       : kind == 'expenses'
           ? 'Expenses'
           : 'Wages';
-  final file = controller.writeExport(
+  await _deliver(
+    controller,
     '$name ${_slug(ws.businessName)} ${ws.fy} $period.csv',
     controller.csvFor(kind),
-  );
-  await shareFile(
-    file,
     subject: '$name ${ws.fy} — ${ws.businessName}',
-    fileName: file.path.split(Platform.pathSeparator).last,
   );
 }
 
@@ -102,25 +126,25 @@ Future<void> shareReportCsvFile(
   ReportResult report,
 ) async {
   final ws = controller.worksheet!;
-  final file = controller.writeExport(
+  await _deliver(
+    controller,
     '${_slug(report.title)} ${ws.fy} ${_stamp()}.csv',
     controller.reportCsv(report),
-  );
-  await shareFile(
-    file,
     subject: '${report.title} — ${ws.businessName}',
-    fileName: file.path.split(Platform.pathSeparator).last,
   );
 }
 
 Future<void> shareQbsCopy(AppController controller) async {
   final path = controller.activePath;
   if (path == null) return;
-  final file = File(path);
-  await shareFile(
-    file,
-    subject: file.path.split(Platform.pathSeparator).last,
-    fileName: file.path.split(Platform.pathSeparator).last,
+  final fs = controller.paths.fs;
+  await fs.flush();
+  final name = path.split('/').last;
+  await shareBytes(
+    fileName: name,
+    bytes: fs.readBytes(path),
+    mime: mimeFor(name),
+    scratchDir: controller.paths.tempDir,
   );
 }
 

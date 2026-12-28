@@ -4,13 +4,13 @@
 /// `_extras` and `_categories` tables.
 library;
 
-import 'dart:io';
-
-import 'package:sqlite3/sqlite3.dart';
+import 'package:sqlite3/common.dart';
 
 import '../core/bas.dart' show isoDate;
 import '../core/money.dart';
 import '../core/rules.dart';
+import 'platform/fs.dart';
+import 'platform/platform.dart';
 
 const Map<String, String> defaultSchemas = {
   'income':
@@ -88,35 +88,36 @@ class QbsDatabase {
   final String path;
   final bool readOnly;
   final String backupsDir;
-  final Database _db;
+  final AppFs fs;
+  final CommonDatabase _db;
   bool _backedUp = false;
   bool _fresh = false;
   String? _lastBackupPath;
 
   String? get lastBackupPath => _lastBackupPath;
 
-  QbsDatabase._(this.path, this.readOnly, this.backupsDir, this._db);
+  QbsDatabase._(this.path, this.readOnly, this.backupsDir, this.fs, this._db);
 
   static QbsDatabase open(
     String path, {
     bool readOnly = true,
     required String backupsDir,
+    required AppFs fs,
   }) {
-    final file = File(path);
-    if (readOnly && !file.existsSync()) {
+    final exists = fs.exists(path);
+    if (readOnly && !exists) {
       throw InvalidQbsException('$path does not exist');
     }
-    final parent = file.parent;
-    if (!parent.existsSync()) parent.createSync(recursive: true);
+    if (!exists) fs.ensureDir(parentPath(path));
 
-    final fresh = !file.existsSync() || file.lengthSync() == 0;
+    final fresh = !exists || fs.size(path) == 0;
     if (fresh && readOnly) {
       throw InvalidQbsException('$path is not a valid .qbs (SQLite) file');
     }
 
-    Database? db;
+    CommonDatabase? db;
     try {
-      db = sqlite3.open(
+      db = dbEngine.open(
         path,
         mode: readOnly ? OpenMode.readOnly : OpenMode.readWriteCreate,
       );
@@ -126,7 +127,7 @@ class QbsDatabase {
       } catch (_) {
         // Older SQLite builds do not know this pragma.
       }
-      final instance = QbsDatabase._(path, readOnly, backupsDir, db);
+      final instance = QbsDatabase._(path, readOnly, backupsDir, fs, db);
       if (fresh) {
         instance._fresh = true;
         instance._initSchema();
@@ -151,12 +152,12 @@ class QbsDatabase {
 
   bool get isReadOnly => readOnly;
 
-  String get fileName => path.split(Platform.pathSeparator).last;
+  String get fileName => path.split('/').last;
 
   void _ensureWritable() {
     if (readOnly) throw StateError('database opened read-only');
     if (!_backedUp) {
-      if (!_fresh && File(path).existsSync() && File(path).lengthSync() > 0) {
+      if (!_fresh && fs.exists(path) && fs.size(path) > 0) {
         backup();
       }
       _backedUp = true;
@@ -166,23 +167,24 @@ class QbsDatabase {
 
   /// A consistent snapshot written with SQLite's own backup mechanism.
   String backup() {
-    final dir = Directory(backupsDir);
-    if (!dir.existsSync()) dir.createSync(recursive: true);
+    if (backupsDir.isEmpty) throw StateError('no backup folder configured');
+    fs.ensureDir(backupsDir);
     final stem = _fileStem(path);
-    var stamp = _timestamp();
-    var dest = '${dir.path}${Platform.pathSeparator}$stem-$stamp.qbs';
+    final stamp = _timestamp();
+    var dest = joinPath(backupsDir, '$stem-$stamp.qbs');
     var n = 1;
-    while (File(dest).existsSync()) {
-      dest = '${dir.path}${Platform.pathSeparator}$stem-$stamp-$n.qbs';
+    while (fs.exists(dest)) {
+      dest = joinPath(backupsDir, '$stem-$stamp-$n.qbs');
       n++;
     }
     _db.execute('VACUUM INTO ?', [dest]);
+    fs.externalWrite(dest);
     _lastBackupPath = dest;
     return dest;
   }
 
   static String _fileStem(String path) {
-    final name = path.split(Platform.pathSeparator).last;
+    final name = path.split('/').last;
     final dot = name.lastIndexOf('.');
     return dot > 0 ? name.substring(0, dot) : name;
   }
@@ -697,11 +699,12 @@ class QbsDatabase {
 
   /// Validates that a file looks like a `.qbs` worth opening, without keeping
   /// it open. Returns its worksheets.
-  static List<Worksheet> inspect(String path) {
+  static List<Worksheet> inspect(AppFs fs, String path) {
     final db = open(
       path,
       readOnly: true,
-      backupsDir: Directory.systemTemp.path,
+      backupsDir: '',
+      fs: fs,
     );
     try {
       return db.worksheets();

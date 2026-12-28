@@ -11,7 +11,8 @@ class DemoData {
     final db = QbsDatabase.open(
       path,
       readOnly: false,
-      backupsDir: paths.backupsDir.path,
+      backupsDir: paths.backupsDir,
+      fs: paths.fs,
     );
     try {
       final ws = db.createWorksheet(

@@ -2,11 +2,13 @@ import 'dart:io';
 
 import 'package:bas_mate/core/bas.dart' as bas;
 import 'package:bas_mate/core/reports.dart';
+import 'package:bas_mate/data/platform/platform_io.dart';
 import 'package:bas_mate/data/qbs_database.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   late Directory tmp;
+  late IoFs fs;
   late String backups;
   late QbsDatabase db;
   late Worksheet ws;
@@ -14,11 +16,13 @@ void main() {
 
   setUp(() {
     tmp = Directory.systemTemp.createTempSync('bas_mate_test');
-    backups = '${tmp.path}${Platform.pathSeparator}backups';
+    fs = IoFs(root: tmp.path, scratchDir: '${tmp.path}/tmp');
+    backups = '${tmp.path}/backups';
     db = QbsDatabase.open(
-      '${tmp.path}${Platform.pathSeparator}test.qbs',
+      '${tmp.path}/test.qbs',
       readOnly: false,
       backupsDir: backups,
+      fs: fs,
     );
     ws = db.createWorksheet(
       businessName: 'Test',
@@ -73,8 +77,8 @@ void main() {
 
   test('backup is a valid snapshot', () {
     final dest = db.backup();
-    expect(File(dest).existsSync(), isTrue);
-    final copy = QbsDatabase.open(dest, backupsDir: backups);
+    expect(fs.exists(dest), isTrue);
+    final copy = QbsDatabase.open(dest, backupsDir: backups, fs: fs);
     try {
       expect(copy.worksheets(), hasLength(1));
       expect(copy.transactions(copy.worksheets().first, 'income'), hasLength(1));
@@ -84,10 +88,10 @@ void main() {
   });
 
   test('rejects a file that is not SQLite', () {
-    final bad = File('${tmp.path}${Platform.pathSeparator}bad.qbs')
-      ..writeAsStringSync('not a database');
+    final bad = '${tmp.path}/bad.qbs';
+    fs.writeString(bad, 'not a database');
     expect(
-      () => QbsDatabase.open(bad.path, backupsDir: backups),
+      () => QbsDatabase.open(bad, backupsDir: backups, fs: fs),
       throwsA(isA<InvalidQbsException>()),
     );
   });

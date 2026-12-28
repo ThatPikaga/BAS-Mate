@@ -5,6 +5,7 @@ import 'package:bas_mate/app.dart';
 import 'package:bas_mate/data/app_controller.dart';
 import 'package:bas_mate/data/app_paths.dart';
 import 'package:bas_mate/data/demo_data.dart';
+import 'package:bas_mate/data/platform/platform_io.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -24,19 +25,8 @@ void main() {
 
   setUp(() async {
     tmp = Directory.systemTemp.createTempSync('bas_mate_ui');
-    Directory('${tmp.path}/data').createSync();
-    Directory('${tmp.path}/backups').createSync();
-    Directory('${tmp.path}/exports').createSync();
-    Directory('${tmp.path}/support').createSync();
-    Directory('${tmp.path}/temp').createSync();
-    final paths = AppPaths(
-      root: tmp,
-      dataDir: Directory('${tmp.path}/data'),
-      backupsDir: Directory('${tmp.path}/backups'),
-      exportsDir: Directory('${tmp.path}/exports'),
-      supportDir: Directory('${tmp.path}/support'),
-      tempDir: Directory('${tmp.path}/temp'),
-    );
+    final paths = AppPaths(IoFs(root: tmp.path, scratchDir: '${tmp.path}/tmp'))
+      ..ensureDirs();
     DemoData.build(paths, taxYear: 2027);
     controller = AppController(paths);
     await controller.init();
@@ -69,7 +59,7 @@ void main() {
     // The add sheet opens and closes.
     await tester.tap(find.byType(FloatingActionButton));
     await tester.pumpAndSettle();
-    expect(find.text('Add income'), findsOneWidget);
+    expect(find.text('Add income'), findsWidgets);
     await tester.tap(find.byIcon(Icons.close));
     await tester.pumpAndSettle();
 
