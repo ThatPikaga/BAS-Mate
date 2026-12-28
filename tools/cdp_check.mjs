@@ -84,6 +84,15 @@ function send(method, params = {}) {
 await send('Runtime.enable');
 await send('Log.enable');
 await send('Page.enable');
+if (process.env.OFFLINE === '1') {
+  await send('Network.enable');
+  await send('Network.emulateNetworkConditions', {
+    offline: true,
+    latency: 0,
+    downloadThroughput: 0,
+    uploadThroughput: 0,
+  });
+}
 await send('Emulation.setDeviceMetricsOverride', {
   width, height, deviceScaleFactor: 2, mobile: true,
 });
