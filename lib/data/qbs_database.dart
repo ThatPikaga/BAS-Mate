@@ -128,6 +128,7 @@ class QbsDatabase {
         // Older SQLite builds do not know this pragma.
       }
       final instance = QbsDatabase._(path, readOnly, backupsDir, fs, db);
+      if (!readOnly) fs.externalWrite(path);
       if (fresh) {
         instance._fresh = true;
         instance._initSchema();

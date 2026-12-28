@@ -93,10 +93,14 @@ class WebFs implements AppFs {
   String get scratchDir => '';
 
   // ---- low level VFS access -------------------------------------------
+  /// SQLite normalises every path it opens (`file:///` + percent encoding), so
+  /// the app must use exactly the same key or it looks at a different file.
+  String _key(String path) => _vfs.xFullPathName(path);
+
   Uint8List _read(String path) {
     if (!exists(path)) throw FsException('$path does not exist');
     final opened = _vfs.xOpen(
-      Sqlite3Filename(path),
+      Sqlite3Filename(_key(path)),
       SqlFlag.SQLITE_OPEN_READONLY,
     );
     final file = opened.file;
@@ -118,7 +122,7 @@ class WebFs implements AppFs {
 
   void _write(String path, Uint8List bytes) {
     final opened = _vfs.xOpen(
-      Sqlite3Filename(path),
+      Sqlite3Filename(_key(path)),
       SqlFlag.SQLITE_OPEN_READWRITE | SqlFlag.SQLITE_OPEN_CREATE,
     );
     final file = opened.file;
@@ -178,7 +182,7 @@ class WebFs implements AppFs {
   @override
   bool exists(String path) {
     try {
-      return _vfs.xAccess(path, 0) != 0;
+      return _vfs.xAccess(_key(path), 0) != 0;
     } on Object {
       return false;
     }
@@ -188,7 +192,7 @@ class WebFs implements AppFs {
   int size(String path) {
     if (!exists(path)) return 0;
     final opened = _vfs.xOpen(
-      Sqlite3Filename(path),
+      Sqlite3Filename(_key(path)),
       SqlFlag.SQLITE_OPEN_READONLY,
     );
     final file = opened.file;
@@ -218,7 +222,7 @@ class WebFs implements AppFs {
       _forget(path);
       return;
     }
-    _vfs.xDelete(path, 0);
+    _vfs.xDelete(_key(path), 0);
     _forget(path);
   }
 
