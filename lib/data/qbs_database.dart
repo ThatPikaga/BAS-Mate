@@ -4,11 +4,15 @@
 /// `_extras` and `_categories` tables.
 library;
 
+import 'dart:typed_data';
+
 import 'package:sqlite3/common.dart';
 
-import '../core/bas.dart' show isoDate;
+import '../core/bas.dart' show isoDate, parseLooseDate;
 import '../core/money.dart';
 import '../core/rules.dart';
+import '../receipts/models.dart';
+import 'au_categories.dart';
 import 'platform/fs.dart';
 import 'platform/platform.dart';
 
@@ -31,6 +35,14 @@ const String basSchema = 'CREATE TABLE IF NOT EXISTS "bas" (id INTEGER PRIMARY K
     'AUTOINCREMENT, tax_year INTEGER, business_name TEXT, abn String, bas_name '
     'TEXT, gst REAL, created_date DATE, complete TEXT, address TEXT, email '
     'TEXT, phone TEXT)';
+
+/// Remembers which category a merchant was filed under, so the next receipt
+/// from the same shop can be categorised with one tap. Stored in the `.qbs`
+/// file itself, so it travels with the ledger.
+const String merchantMemorySchema =
+    'CREATE TABLE IF NOT EXISTS "merchant_memory" (id INTEGER PRIMARY KEY '
+    'AUTOINCREMENT, merchant TEXT, category TEXT, expense_type TEXT, '
+    'includes_gst INTEGER, business_use INTEGER, hits INTEGER, last_used TEXT)';
 
 const String preferencesSchema =
     'CREATE TABLE IF NOT EXISTS "preferences" (id INTEGER PRIMARY KEY '
@@ -147,6 +159,7 @@ class QbsDatabase {
   void _initSchema() {
     _db.execute(basSchema);
     _db.execute(preferencesSchema);
+    _db.execute(merchantMemorySchema);
   }
 
   void close() => _db.close();
@@ -696,6 +709,206 @@ class QbsDatabase {
       taxYear: taxYear ?? ws.taxYear + 1,
       gst: ws.gst,
     );
+  }
+
+  // ---- built-in chart of accounts --------------------------------------
+  /// Fills a worksheet with the Australian chart of accounts, keeping anything
+  /// the person already has. Returns how many categories were added.
+  int seedPresetCategories(
+    Worksheet ws, {
+    List<PresetCategory> presets = auPresetCategories,
+  }) {
+    _ensureWritable();
+    final table = _table(ws, 'categories');
+    final existing = {
+      for (final row in _select(table, ['category']))
+        _norm((row['category'] ?? '').toString()),
+    };
+    var added = 0;
+    for (final preset in presets) {
+      final key = _norm(preset.name);
+      if (existing.contains(key)) continue;
+      existing.add(key);
+      _insert(table, {
+        'category': preset.name,
+        'category_type': preset.type,
+        'includes_gst': preset.includesGst ? 'TRUE' : 'FALSE',
+        'super_percent': preset.isEmployee ? 12 : null,
+        'business_use': preset.businessUse,
+        'capital': preset.capital ? 1 : 0,
+        'cogs': preset.cogs ? 1 : 0,
+      });
+      added++;
+    }
+    return added;
+  }
+
+  /// True when the worksheet has no expense categories at all.
+  bool needsPresetCategories(Worksheet ws) => _expenseCategoryCount(ws) == 0;
+
+  int _expenseCategoryCount(Worksheet ws) {
+    final table = _table(ws, 'categories');
+    if (!_has(table)) return 0;
+    var count = 0;
+    for (final row in _select(table, ['category_type'])) {
+      if ((row['category_type'] ?? '').toString().toUpperCase() == 'EXPENSE') {
+        count++;
+      }
+    }
+    return count;
+  }
+
+  // ---- receipt attachments ---------------------------------------------
+  /// Stores the receipt photo (or PDF bytes) against a row.
+  void setAttachment(
+    Worksheet ws,
+    String kind,
+    int rowId,
+    Uint8List? bytes,
+  ) {
+    _ensureWritable();
+    final table = _table(ws, kind);
+    if (!_cols(table).contains('attachment')) return;
+    _db.execute(
+      'UPDATE "$table" SET attachment = ? WHERE id = ?',
+      [bytes, rowId],
+    );
+  }
+
+  /// The stored receipt photo for a row, or null.
+  Uint8List? attachment(Worksheet ws, String kind, int rowId) {
+    final table = _table(ws, kind);
+    if (!_has(table) || !_cols(table).contains('attachment')) return null;
+    final rows = _db.select(
+      'SELECT attachment FROM "$table" WHERE id = ?',
+      [rowId],
+    );
+    if (rows.isEmpty) return null;
+    final value = rows.first['attachment'];
+    if (value is Uint8List) return value;
+    return null;
+  }
+
+  /// Estimates the stored size of one attachment without returning it.
+  int attachmentSize(Worksheet ws, String kind, int rowId) {
+    final bytes = attachment(ws, kind, rowId);
+    return bytes?.length ?? 0;
+  }
+
+  // ---- learning from what the person files ------------------------------
+  void _ensureMerchantTable() {
+    if (_has('merchant_memory')) return;
+    _db.execute(merchantMemorySchema);
+  }
+
+  /// Remembers the category chosen for a merchant, incrementing its hit count.
+  void rememberMerchant({
+    required String merchant,
+    required String category,
+    String expenseType = ExpenseTypes.nonCapital,
+    bool includesGst = true,
+    int businessUse = 100,
+  }) {
+    final key = _merchantKey(merchant);
+    if (key.isEmpty || category.isEmpty) return;
+    _ensureWritable();
+    _ensureMerchantTable();
+    final existing = _db.select(
+      'SELECT id, hits FROM "merchant_memory" WHERE merchant = ?',
+      [key],
+    );
+    if (existing.isEmpty) {
+      _db.execute(
+        'INSERT INTO "merchant_memory" '
+        '(merchant, category, expense_type, includes_gst, business_use, hits, last_used) '
+        'VALUES (?, ?, ?, ?, ?, 1, ?)',
+        [key, category, expenseType, includesGst ? 1 : 0, businessUse, _now()],
+      );
+    } else {
+      final hits = asInt(existing.first['hits'], 0);
+      _db.execute(
+        'UPDATE "merchant_memory" SET category = ?, expense_type = ?, '
+        'includes_gst = ?, business_use = ?, hits = ?, last_used = ? '
+        'WHERE merchant = ?',
+        [
+          category,
+          expenseType,
+          includesGst ? 1 : 0,
+          businessUse,
+          hits + 1,
+          _now(),
+          key,
+        ],
+      );
+    }
+  }
+
+  /// Everything remembered about merchants, most used first.
+  List<Map<String, Object?>> merchantMemory() {
+    if (!_has('merchant_memory')) return [];
+    return _db.select(
+      'SELECT merchant, category, expense_type, includes_gst, business_use, '
+      'hits, last_used FROM "merchant_memory" ORDER BY hits DESC, last_used DESC',
+    ).map((row) => <String, Object?>{
+          for (final key in row.keys) key: row[key],
+        }).toList();
+  }
+
+  /// The classification history the categoriser expects, newest first.
+  List<Classification> merchantHistory() {
+    return [
+      for (final row in merchantMemory())
+        Classification(
+          category: (row['category'] ?? '').toString(),
+          expenseType:
+              (row['expense_type'] ?? ExpenseTypes.nonCapital).toString(),
+          includesGst: row['includes_gst'] == null
+              ? true
+              : asBool(row['includes_gst']),
+          confidence: 0.9,
+          reason: 'Known merchant: ${(row['merchant'] ?? '').toString()}',
+        ),
+    ];
+  }
+
+  static String _merchantKey(String merchant) => _norm(merchant);
+
+  /// Case/space/punctuation-insensitive key, so "Bank Fees" and "bank fees"
+  /// are the same category.
+  static String _norm(String value) => value
+      .toLowerCase()
+      .replaceAll(RegExp(r'[^a-z0-9 ]'), ' ')
+      .replaceAll(RegExp(r'\s+'), ' ')
+      .trim();
+
+  // ---- duplicate detection ---------------------------------------------
+  /// Looks for an existing expense that is probably the same purchase, so a
+  /// receipt photographed twice does not double-count the GST.
+  Map<String, Object?>? findDuplicateExpense(
+    Worksheet ws, {
+    required DateTime date,
+    required double amount,
+    String? category,
+    int withinDays = 3,
+  }) {
+    final table = _table(ws, 'expenses');
+    if (!_has(table)) return null;
+    for (final row in transactions(ws, 'expenses')) {
+      final otherAmount = asDouble(row['amount']);
+      if ((otherAmount - amount).abs() > 0.011) continue;
+      final otherDate = parseLooseDate(row['entry_date']);
+      if (otherDate == null) continue;
+      if (otherDate.difference(date).inDays.abs() > withinDays) continue;
+      if (category != null && category.isNotEmpty) {
+        final otherCategory = (row['expense_category'] ?? '').toString();
+        if (_norm(otherCategory) !=
+            _norm(category)) {
+          continue;
+        }
+      }
+      return row;
+    }
+    return null;
   }
 
   /// Validates that a file looks like a `.qbs` worth opening, without keeping
