@@ -1,0 +1,1023 @@
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../core/bas.dart' as bas;
+import '../../core/money.dart';
+import '../../data/app_controller.dart';
+import '../../data/qbs_database.dart';
+import '../theme/app_theme.dart';
+import '../widgets/common.dart';
+
+Future<void> showTxnEditor(
+  BuildContext context,
+  AppController controller, {
+  required String kind,
+  Map<String, Object?>? row,
+}) async {
+  await showBasSheet<void>(
+    context,
+    builder: (ctx) => _TxnEditor(
+      controller: controller,
+      kind: kind,
+      row: row,
+    ),
+  );
+}
+
+class _TxnEditor extends StatefulWidget {
+  final AppController controller;
+  final String kind;
+  final Map<String, Object?>? row;
+
+  const _TxnEditor({
+    required this.controller,
+    required this.kind,
+    this.row,
+  });
+
+  @override
+  State<_TxnEditor> createState() => _TxnEditorState();
+}
+
+class _TxnEditorState extends State<_TxnEditor> {
+  late final TextEditingController _amount;
+  late final TextEditingController _notes;
+  late final TextEditingController _businessUse;
+  late final TextEditingController _withheld;
+  late final TextEditingController _super;
+  late String _date;
+  String _category = '';
+  String _incomeType = 'Income with GST';
+  String _expenseType = 'Non-Capital Expense';
+  String _withheldType = 'PAYG Tax Withheld';
+  bool _superAuto = true;
+  bool _saving = false;
+  String? _error;
+  final _formKey = GlobalKey<FormState>();
+  final _amountFocus = FocusNode();
+
+  AppController get controller => widget.controller;
+  bool get isEdit => widget.row != null;
+  String get kind => widget.kind;
+
+  @override
+  void initState() {
+    super.initState();
+    final row = widget.row;
+    _amount = TextEditingController(
+      text: row == null
+          ? ''
+          : plainNumber(asDouble(row[kind == 'wages' ? 'wage' : 'amount'])),
+    );
+    _notes = TextEditingController(text: row?['notes']?.toString() ?? '');
+    _businessUse = TextEditingController(
+      text: row == null
+          ? '100'
+          : plainNumber(asDouble(row['business_use'], 100)),
+    );
+    _withheld = TextEditingController(
+      text: row == null ? '' : plainNumber(asDouble(row['withheld'])),
+    );
+    _super = TextEditingController(
+      text: row == null
+          ? ''
+          : plainNumber(asDouble(row['superannuation'])),
+    );
+    _date = (row?['entry_date']?.toString() ??
+        defaultEntryDate(controller, kind));
+    _category = switch (kind) {
+      'income' => row?['income_category']?.toString() ?? '',
+      'expenses' => row?['expense_category']?.toString() ?? '',
+      _ => row?['employee']?.toString() ?? '',
+    };
+    if (kind == 'income' && row != null) {
+      _incomeType = row['income_type']?.toString() ?? _incomeType;
+    }
+    if (kind == 'expenses' && row != null) {
+      _expenseType = row['expense_type']?.toString() ?? _expenseType;
+    }
+    if (kind == 'wages' && row != null) {
+      _withheldType = row['withheld_type']?.toString() ?? _withheldType;
+      _superAuto = false;
+    }
+    if (isEdit && _date.trim().isEmpty) _date = defaultEntryDate(controller, kind);
+  }
+
+  @override
+  void dispose() {
+    _amount.dispose();
+    _notes.dispose();
+    _businessUse.dispose();
+    _withheld.dispose();
+    _super.dispose();
+    _amountFocus.dispose();
+    super.dispose();
+  }
+
+  double get _amountValue => parseAmount(_amount.text) ?? 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final ws = controller.worksheet!;
+    final rate = _gstRate(ws.gst);
+    final amount = _amountValue;
+    final use = (parseAmount(_businessUse.text) ?? 100).clamp(0, 100).toDouble();
+    final quarter = bas.quarterOf(_date, ws.taxYear);
+    final title = switch (kind) {
+      'income' => isEdit ? 'Edit income' : 'Add income',
+      'expenses' => isEdit ? 'Edit expense' : 'Add expense',
+      _ => isEdit ? 'Edit wage' : 'Add wage',
+    };
+    final categories = kind == 'wages'
+        ? controller.employeeNames
+        : controller.categoryNames(kind == 'income' ? 'INCOME' : 'EXPENSE');
+
+    return ConstrainedBox(
+      constraints:
+          BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.93),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SheetHeader(
+            title,
+            subtitle: ws.businessName,
+            trailing: isEdit
+                ? IconButton(
+                    tooltip: 'Delete',
+                    icon: Icon(Icons.delete_outline,
+                        color: context.scheme.error),
+                    onPressed: _delete,
+                  )
+                : IconButton(
+                    icon: const Icon(Icons.close),
+                    onPressed: () => Navigator.of(context).pop(),
+                  ),
+          ),
+          Expanded(
+            child: Form(
+              key: _formKey,
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _amountField(rate, amount),
+                    const SizedBox(height: 6),
+                    _calcPreview(context, amount, use, rate),
+                    const SizedBox(height: 18),
+                    _categoryField(context, categories),
+                    const SizedBox(height: 14),
+                    if (kind == 'income') ...[
+                      FieldGroup(
+                        label: 'GST treatment',
+                        child: _choiceWrap(
+                          [
+                            'Income with GST',
+                            'GST-Free Income',
+                            'Export Income',
+                          ],
+                          selected: _incomeType,
+                          onChanged: (value) =>
+                              setState(() => _incomeType = value),
+                        ),
+                      ),
+                      _dateField(context, quarter, ws),
+                    ] else if (kind == 'expenses') ...[
+                      FieldGroup(
+                        label: 'Expense type',
+                        child: _choiceWrap(
+                          [
+                            'Non-Capital Expense',
+                            'Capital Expense',
+                            'GST-Free Expense',
+                          ],
+                          selected: _expenseType,
+                          onChanged: (value) =>
+                              setState(() => _expenseType = value),
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      _businessUseField(context, use, amount, rate),
+                      _dateField(context, quarter, ws),
+                    ] else ...[
+                      _wageFields(context, ws),
+                      _dateField(context, quarter, ws),
+                    ],
+                    const SizedBox(height: 14),
+                    FieldGroup(
+                      label: 'Notes',
+                      child: TextFormField(
+                        controller: _notes,
+                        maxLines: 2,
+                        minLines: 1,
+                        textCapitalization: TextCapitalization.sentences,
+                        decoration: const InputDecoration(
+                          hintText: 'Optional — invoice number, supplier, reminder',
+                        ),
+                      ),
+                    ),
+                    if (_error != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4, bottom: 8),
+                        child: Text(
+                          _error!,
+                          style: context.text.bodySmall!
+                              .copyWith(color: context.tint.bad, fontSize: 12.5),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          _actionBar(context),
+        ],
+      ),
+    );
+  }
+
+  Widget _amountField(double rate, double amount) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          kind == 'wages' ? 'Wage' : 'Amount',
+          style: context.text.labelMedium!.copyWith(
+            fontSize: 12.5,
+            fontWeight: FontWeight.w700,
+            color: context.scheme.onSurface,
+          ),
+        ),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Text(
+              r'$',
+              style: context.text.displayMedium!.copyWith(
+                fontSize: 30,
+                color: context.scheme.onSurfaceVariant,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: TextFormField(
+                controller: _amount,
+                focusNode: _amountFocus,
+                keyboardType:
+                    const TextInputType.numberWithOptions(decimal: true),
+                inputFormatters: [
+                  FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
+                ],
+                style: context.text.displayMedium!.copyWith(fontSize: 32),
+                decoration: InputDecoration(
+                  hintText: '0.00',
+                  hintStyle: context.text.displayMedium!.copyWith(
+                    fontSize: 32,
+                    color: context.scheme.onSurfaceVariant
+                        .withValues(alpha: 0.35),
+                  ),
+                  filled: false,
+                  border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                  contentPadding: const EdgeInsets.symmetric(vertical: 4),
+                  isDense: true,
+                ),
+                validator: (value) {
+                  final parsed = parseAmount(value ?? '');
+                  if (parsed == null) return 'Enter an amount';
+                  if (parsed <= 0) return 'Amount must be more than zero';
+                  return null;
+                },
+                onChanged: (_) => setState(() {
+                  if (kind == 'wages' && _superAuto) _autoSuper();
+                }),
+              ),
+            ),
+          ],
+        ),
+        Divider(color: context.tint.basHead.withValues(alpha: 0.7)),
+        if (kind == 'wages') _wageTotals(),
+      ],
+    );
+  }
+
+  Widget _calcPreview(
+      BuildContext context, double amount, double use, double rate) {
+    if (kind == 'wages') return const SizedBox(height: 2);
+    if (kind == 'income') {
+      final derived = QbsDatabase.deriveIncome(
+        amount,
+        _incomeType,
+        gstRate: rate,
+      );
+      final noGst = _incomeType.toLowerCase().contains('gst-free') ||
+          _incomeType.toLowerCase().contains('export');
+      return Container(
+        margin: const EdgeInsets.only(top: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
+        decoration: BoxDecoration(
+          color: noGst ? context.tint.sunken : context.tint.income,
+          borderRadius: BorderRadius.circular(13),
+        ),
+        child: noGst
+            ? Row(
+                children: [
+                  Icon(Icons.info_outline,
+                      size: 16, color: context.scheme.onSurfaceVariant),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'No GST on this income. It still counts in G1 and G2/G3.',
+                      style: context.text.bodySmall!.copyWith(fontSize: 12),
+                    ),
+                  ),
+                ],
+              )
+            : Row(
+                children: [
+                  _PreviewStat('GST', derived.gst),
+                  _PreviewStat('Net', derived.nettGst, alignEnd: true),
+                  const SizedBox(width: 8),
+                  Text('1/11th of ${money(amount)}',
+                      style: context.text.bodySmall!.copyWith(fontSize: 10.5)),
+                ],
+              ),
+      );
+    }
+    final derived = QbsDatabase.deriveExpense(
+      amount,
+      use,
+      _expenseType,
+      gstRate: rate,
+    );
+    final gstFree = _expenseType.toLowerCase().contains('gst-free') ||
+        _expenseType.toLowerCase().contains('gst free');
+    return Container(
+      margin: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
+      decoration: BoxDecoration(
+        color: gstFree ? context.tint.sunken : context.tint.expense,
+        borderRadius: BorderRadius.circular(13),
+      ),
+      child: Row(
+        children: [
+          _PreviewStat('Business cost', derived.businessAmount),
+          _PreviewStat('GST credit', derived.gst * use / 100, alignEnd: true),
+          if (gstFree)
+            Padding(
+              padding: const EdgeInsets.only(left: 8),
+              child: Text('GST-free',
+                  style: context.text.bodySmall!.copyWith(fontSize: 10.5)),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _categoryField(BuildContext context, List<String> categories) {
+    final isEmployee = kind == 'wages';
+    final label = isEmployee ? 'Employee' : 'Category';
+    return FieldGroup(
+      label: label,
+      child: Material(
+        color: Theme.of(context).inputDecorationTheme.fillColor ??
+            context.scheme.surface,
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: () => _pickCategory(context, categories),
+          child: Container(
+            padding:
+                const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: _category.isEmpty
+                    ? context.scheme.outline
+                    : context.scheme.primary.withValues(alpha: 0.6),
+              ),
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  isEmployee ? Icons.person_outline : Icons.sell_outlined,
+                  size: 19,
+                  color: _category.isEmpty
+                      ? context.scheme.onSurfaceVariant
+                      : context.scheme.primary,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    _category.isEmpty ? 'Choose $label' : _category,
+                    style: context.text.bodyMedium!.copyWith(
+                      color: _category.isEmpty
+                          ? context.scheme.onSurfaceVariant
+                          : context.scheme.onSurface,
+                      fontWeight:
+                          _category.isEmpty ? FontWeight.w400 : FontWeight.w600,
+                    ),
+                  ),
+                ),
+                const Icon(Icons.expand_more, size: 20),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _choiceWrap(
+    List<String> options, {
+    required String selected,
+    required ValueChanged<String> onChanged,
+  }) {
+    final all = [...options];
+    if (selected.isNotEmpty && !all.contains(selected)) all.add(selected);
+    return Wrap(
+      spacing: 7,
+      runSpacing: 7,
+      children: [
+        for (final option in all)
+          ChoiceChip(
+            label: Text(option),
+            selected: option == selected,
+            onSelected: (_) => onChanged(option),
+            labelStyle: context.text.bodySmall!.copyWith(
+              fontSize: 12,
+              fontWeight:
+                  option == selected ? FontWeight.w700 : FontWeight.w500,
+              color: option == selected
+                  ? context.scheme.onPrimary
+                  : context.scheme.onSurface,
+            ),
+            selectedColor: context.scheme.primary,
+            backgroundColor: context.tint.sunken,
+            side: BorderSide.none,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(10),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _businessUseField(
+      BuildContext context, double use, double amount, double rate) {
+    return FieldGroup(
+      label: 'Business use',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Slider(
+                  value: use,
+                  min: 0,
+                  max: 100,
+                  divisions: 20,
+                  onChanged: (value) {
+                    setState(() {
+                      _businessUse.text = value.toStringAsFixed(0);
+                    });
+                  },
+                ),
+              ),
+              SizedBox(
+                width: 78,
+                child: TextFormField(
+                  controller: _businessUse,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  textAlign: TextAlign.right,
+                  decoration: const InputDecoration(
+                    suffixText: '%',
+                    isDense: true,
+                    contentPadding:
+                        EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                  ),
+                  onChanged: (_) => setState(() {}),
+                  validator: (value) {
+                    final parsed = parseAmount(value ?? '');
+                    if (parsed == null || parsed < 0 || parsed > 100) {
+                      return '0–100';
+                    }
+                    return null;
+                  },
+                ),
+              ),
+            ],
+          ),
+          Padding(
+            padding: const EdgeInsets.only(left: 2, top: 2),
+            child: Text(
+              '${money(amount * use / 100)} counts towards G10 or G11.',
+              style: context.text.bodySmall!.copyWith(fontSize: 11.5),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _wageFields(BuildContext context, Worksheet ws) {
+    return Column(
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: FieldGroup(
+                label: 'PAYG withheld',
+                child: TextFormField(
+                  controller: _withheld,
+                  keyboardType:
+                      const TextInputType.numberWithOptions(decimal: true),
+                  inputFormatters: [
+                    FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
+                  ],
+                  decoration: const InputDecoration(prefixText: r'$ '),
+                  onChanged: (_) => setState(() {}),
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: FieldGroup(
+                label: 'Superannuation',
+                child: TextFormField(
+                  controller: _super,
+                  keyboardType:
+                      const TextInputType.numberWithOptions(decimal: true),
+                  inputFormatters: [
+                    FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
+                  ],
+                  decoration: InputDecoration(
+                    prefixText: r'$ ',
+                    hintText: _superRateLabel(ws),
+                  ),
+                  onChanged: (_) {
+                    _superAuto = false;
+                    setState(() {});
+                  },
+                ),
+              ),
+            ),
+          ],
+        ),
+        FieldGroup(
+          label: 'Withheld type',
+          child: _choiceWrap(
+            ['PAYG Tax Withheld', 'Other Amounts Withheld', 'No withholding'],
+            selected: _withheldType,
+            onChanged: (value) => setState(() => _withheldType = value),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _wageTotals() {
+    final superValue = parseAmount(_super.text) ?? 0;
+    return Padding(
+      padding: const EdgeInsets.only(top: 2, bottom: 2),
+      child: Row(
+        children: [
+          _PreviewStat('PAYG withheld', parseAmount(_withheld.text) ?? 0),
+          _PreviewStat('Super', superValue, alignEnd: true),
+          const SizedBox(width: 8),
+          Text(
+            _superAuto
+                ? 'Super is suggested at ${_superRateLabel(controller.worksheet!)}'
+                : 'Total cost ${money(_amountValue + superValue)}',
+            style: context.text.bodySmall!.copyWith(fontSize: 10.5),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _dateField(BuildContext context, int? quarter, Worksheet ws) {
+    final outside = quarter == null;
+    return Column(
+      children: [
+        FieldGroup(
+          label: 'Date',
+          child: Material(
+            color: Theme.of(context).inputDecorationTheme.fillColor ??
+            context.scheme.surface,
+            borderRadius: BorderRadius.circular(14),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(14),
+              onTap: _pickDate,
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: outside
+                        ? context.tint.warningFg.withValues(alpha: 0.5)
+                        : context.scheme.outline,
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.calendar_today_outlined,
+                        size: 18,
+                        color: outside
+                            ? context.tint.warningFg
+                            : context.scheme.onSurfaceVariant),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        longDate(_date),
+                        style: context.text.bodyMedium!.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    Icon(Icons.edit_calendar_outlined,
+                        size: 18, color: context.scheme.onSurfaceVariant),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: Padding(
+            padding: const EdgeInsets.only(left: 2, bottom: 8),
+            child: Text(
+              outside
+                  ? 'This date is outside FY ${ws.fy}'
+                  : 'Falls in ${bas.quarterShort[quarter]} ${bas.quarterMonths[quarter]}',
+              style: context.text.bodySmall!.copyWith(
+                fontSize: 11,
+                color: outside ? context.tint.warningFg : context.tint.ok,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _actionBar(BuildContext context) {
+    return Container(
+      padding: EdgeInsets.fromLTRB(
+          20, 12, 20, 14 + MediaQuery.paddingOf(context).bottom),
+      decoration: BoxDecoration(
+        color: context.scheme.surface,
+        border: Border(top: BorderSide(color: context.scheme.outlineVariant)),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          FilledButton.icon(
+            onPressed: _saving ? null : () => _save(keepOpen: false),
+            icon: _saving
+                ? const SizedBox(
+                    width: 17,
+                    height: 17,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.check, size: 20),
+            label: Text(isEdit
+                ? 'Save changes'
+                : 'Add ${kind == 'income' ? 'income' : kind == 'expenses' ? 'expense' : 'wage'}'),
+          ),
+          if (!isEdit)
+            TextButton.icon(
+              onPressed: _saving ? null : () => _save(keepOpen: true),
+              icon: const Icon(Icons.playlist_add, size: 18),
+              label: const Text('Save & add another'),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _pickCategory(
+      BuildContext context, List<String> categories) async {
+    final isEmployee = kind == 'wages';
+    final type = isEmployee
+        ? 'EMPLOYEE'
+        : (kind == 'income' ? 'INCOME' : 'EXPENSE');
+    final selected = await showBasSheet<String>(
+      context,
+      builder: (ctx) => SheetBody(
+        children: [
+          SheetHeader(
+            isEmployee ? 'Employee' : 'Category',
+            subtitle: categories.isEmpty
+                ? 'No ${isEmployee ? 'employees' : 'categories'} yet'
+                : 'Choose one from this worksheet',
+          ),
+          for (final name in categories)
+            ListTile(
+              leading: Icon(
+                isEmployee ? Icons.person_outline : Icons.sell_outlined,
+                size: 20,
+              ),
+              title: Text(name),
+              trailing: name == _category
+                  ? Icon(Icons.check, color: ctx.scheme.primary, size: 20)
+                  : null,
+              onTap: () => Navigator.of(ctx).pop(name),
+            ),
+          ListTile(
+            leading: Icon(Icons.add_circle_outline,
+                size: 20, color: ctx.scheme.primary),
+            title: Text(
+              'New ${isEmployee ? 'employee' : 'category'}',
+              style: TextStyle(
+                  color: ctx.scheme.primary, fontWeight: FontWeight.w700),
+            ),
+            onTap: () async {
+              final created = await _newCategory(ctx, type);
+              if (created != null && ctx.mounted) Navigator.of(ctx).pop(created);
+            },
+          ),
+        ],
+      ),
+    );
+    if (selected != null) setState(() => _category = selected);
+  }
+
+  Future<String?> _newCategory(BuildContext context, String type) async {
+    final name = TextEditingController();
+    var includesGst = true;
+    final created = await showDialog<String>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: Text(type == 'EMPLOYEE'
+              ? 'New employee'
+              : 'New ${type == 'INCOME' ? 'income' : 'expense'} category'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: name,
+                autofocus: true,
+                textCapitalization: TextCapitalization.words,
+                decoration: const InputDecoration(hintText: 'Category name'),
+                onChanged: (_) => setDialogState(() {}),
+              ),
+              if (type != 'EMPLOYEE')
+                SwitchListTile.adaptive(
+                  value: includesGst,
+                  onChanged: (value) =>
+                      setDialogState(() => includesGst = value),
+                  contentPadding: EdgeInsets.zero,
+                  title: Text('Includes GST',
+                      style: Theme.of(ctx).textTheme.bodyMedium),
+                ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: name.text.trim().isEmpty
+                  ? null
+                  : () => Navigator.of(ctx).pop(name.text.trim()),
+              child: const Text('Add'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (created == null || created.isEmpty) return null;
+    final exists = (type == 'EMPLOYEE'
+            ? controller.employeeNames
+            : controller.categoryNames(type))
+        .any((c) => c.toLowerCase() == created.toLowerCase());
+    if (!exists) {
+      controller.addCategory({
+        'category': created,
+        'category_type': type,
+        'includes_gst': includesGst ? 'TRUE' : 'FALSE',
+        'business_use': 100,
+      });
+    }
+    return created;
+  }
+
+  Future<void> _pickDate() async {
+    final initial = bas.parseLooseDate(_date) ?? DateTime.now();
+    final ws = controller.worksheet!;
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: initial,
+      firstDate: DateTime(ws.taxYear - 3, 7, 1),
+      lastDate: DateTime(ws.taxYear + 1, 6, 30),
+      helpText: 'Entry date',
+      fieldLabelText: 'Date (d/m/yyyy)',
+      initialEntryMode: DatePickerEntryMode.calendarOnly,
+    );
+    if (picked != null) {
+      setState(() => _date = bas.isoDate(picked));
+    }
+  }
+
+  Future<void> _save({required bool keepOpen}) async {
+    if (!(_formKey.currentState?.validate() ?? true)) return;
+    final amount = parseAmount(_amount.text);
+    if (amount == null || amount <= 0) {
+      setState(() => _error = 'Enter an amount more than zero.');
+      return;
+    }
+    if (_category.trim().isEmpty) {
+      setState(() => _error = kind == 'wages'
+          ? 'Choose an employee.'
+          : 'Choose a category.');
+      return;
+    }
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+
+    final data = <String, Object?>{
+      'entry_date': _date,
+      'notes': _notes.text.trim(),
+    };
+    if (kind == 'income') {
+      data['income_category'] = _category;
+      data['income_type'] = _incomeType;
+      data['amount'] = amount;
+    } else if (kind == 'expenses') {
+      data['expense_category'] = _category;
+      data['expense_type'] = _expenseType;
+      data['amount'] = amount;
+      data['business_use'] =
+          (parseAmount(_businessUse.text) ?? 100).clamp(0, 100).round();
+    } else {
+      data['employee'] = _category;
+      data['wage'] = amount;
+      data['withheld_type'] = _withheldType;
+      data['withheld'] = roundCents(parseAmount(_withheld.text) ?? 0);
+      data['superannuation'] = roundCents(parseAmount(_super.text) ?? 0);
+    }
+
+    try {
+      if (isEdit) {
+        controller.updateTransaction(
+            kind, asInt(widget.row!['id']), data);
+        if (mounted) Navigator.of(context).pop();
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Changes saved')),
+          );
+        }
+      } else {
+        controller.addTransaction(kind, data);
+        if (!mounted) return;
+        final label = kind == 'income'
+            ? 'Income'
+            : kind == 'expenses'
+                ? 'Expense'
+                : 'Wage';
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('$label added · backup kept'),
+            duration: const Duration(seconds: 2),
+          ),
+        );
+        if (keepOpen) {
+          setState(() {
+            _saving = false;
+            _amount.clear();
+            _notes.clear();
+            _error = null;
+            if (kind == 'wages' && _superAuto) _super.clear();
+          });
+          _amountFocus.requestFocus();
+        } else {
+          Navigator.of(context).pop();
+        }
+      }
+    } catch (error) {
+      setState(() {
+        _saving = false;
+        _error = error.toString();
+      });
+    }
+  }
+
+  Future<void> _delete() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Delete this row?'),
+        content: const Text(
+            'The row is removed from this worksheet. A timestamped backup of '
+            'the file is made first.'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: const Text('Cancel')),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            style: TextButton.styleFrom(foregroundColor: ctx.scheme.error),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    try {
+      controller.deleteTransaction(kind, asInt(widget.row!['id']));
+      if (mounted) Navigator.of(context).pop();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Row deleted · backup kept')),
+        );
+      }
+    } catch (error) {
+      setState(() => _error = error.toString());
+    }
+  }
+
+  void _autoSuper() {
+    final rate = controller.atoRules.superRate(controller.worksheet!.taxYear) ??
+        0.12;
+    final wage = _amountValue;
+    if (wage > 0) {
+      _super.text = plainNumber(roundCents(wage * rate));
+    }
+  }
+
+  String _superRateLabel(Worksheet ws) {
+    final rate = controller.atoRules.superRate(controller.worksheet!.taxYear);
+    if (rate == null) return '12%';
+    return '${(rate * 100).toStringAsFixed(1)}%';
+  }
+}
+
+double _gstRate(double worksheetGst) {
+  var gst = worksheetGst;
+  if (gst <= 0) gst = 10;
+  if (gst <= 1) gst *= 100;
+  return gst / 100;
+}
+
+/// Picks a sensible date for a new row: today when it lands in the selected
+/// period, otherwise the first day of that quarter.
+String defaultEntryDate(AppController controller, String kind) {
+  final ws = controller.worksheet;
+  if (ws == null) return bas.isoDate(DateTime.now());
+  final today = DateTime.now();
+  final q = controller.selectedQuarter;
+  if (q == 0) {
+    if (bas.quarterOf(today, ws.taxYear) != null) return bas.isoDate(today);
+    return bas.isoDate(DateTime(ws.taxYear - 1, 7, 1));
+  }
+  if (bas.quarterOf(today, ws.taxYear) == q) return bas.isoDate(today);
+  return switch (q) {
+    1 => bas.isoDate(DateTime(ws.taxYear - 1, 7, 1)),
+    2 => bas.isoDate(DateTime(ws.taxYear - 1, 10, 1)),
+    3 => bas.isoDate(DateTime(ws.taxYear, 1, 1)),
+    _ => bas.isoDate(DateTime(ws.taxYear, 4, 1)),
+  };
+}
+
+class _PreviewStat extends StatelessWidget {
+  final String label;
+  final double value;
+  final bool alignEnd;
+
+  const _PreviewStat(this.label, this.value, {this.alignEnd = false});
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: Column(
+        crossAxisAlignment:
+            alignEnd ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+        children: [
+          Text(
+            label.toUpperCase(),
+            style: context.text.labelSmall!.copyWith(
+              fontSize: 8.5,
+              letterSpacing: 0.5,
+              color: context.scheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 1),
+          MoneyText(value, size: 13.5),
+        ],
+      ),
+    );
+  }
+}

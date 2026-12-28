@@ -1,0 +1,31 @@
+import 'package:material_ui/material_ui.dart';
+
+import 'data/app_controller.dart';
+import 'ui/setup/onboarding.dart';
+import 'ui/shell.dart';
+import 'ui/theme/app_theme.dart';
+
+class BasMateApp extends StatelessWidget {
+  final AppController controller;
+
+  const BasMateApp({super.key, required this.controller});
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: controller,
+      builder: (context, _) {
+        return MaterialApp(
+          title: 'BAS Mate',
+          debugShowCheckedModeBanner: false,
+          theme: basTheme(Brightness.light),
+          darkTheme: basTheme(Brightness.dark),
+          themeMode: controller.themeMode,
+          home: controller.hasWorksheet
+              ? AppShell(controller: controller)
+              : OnboardingScreen(controller: controller),
+        );
+      },
+    );
+  }
+}

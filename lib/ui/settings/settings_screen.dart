@@ -1,0 +1,537 @@
+import 'dart:io';
+
+import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../../core/abn.dart';
+import '../../data/app_controller.dart';
+import '../exporters.dart';
+import '../import_export.dart';
+import '../theme/app_theme.dart';
+import '../widgets/common.dart';
+import 'worksheet_sheets.dart';
+
+class SettingsScreen extends StatefulWidget {
+  final AppController controller;
+
+  const SettingsScreen({super.key, required this.controller});
+
+  @override
+  State<SettingsScreen> createState() => _SettingsScreenState();
+}
+
+class _SettingsScreenState extends State<SettingsScreen> {
+  bool _checkingRules = false;
+  String? _rulesMessage;
+
+  AppController get controller => widget.controller;
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: controller,
+      builder: (context, _) {
+        final ws = controller.worksheet;
+        return Scaffold(
+          appBar: AppBar(title: const Text('Settings')),
+          body: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 30),
+            children: [
+              if (ws != null) _worksheetCard(context, ws),
+              const SectionHeading('Data', caption: 'Everything stays on this phone'),
+              _settingsCard(
+                context,
+                children: [
+                  _tile(
+                    context,
+                    icon: Icons.folder_outlined,
+                    title: 'Data files',
+                    subtitle:
+                        '${controller.dataFiles().length} .qbs file${controller.dataFiles().length == 1 ? '' : 's'} in the app',
+                    onTap: () => showDataFilesSheet(context, controller),
+                  ),
+                  _tile(
+                    context,
+                    icon: Icons.history,
+                    title: 'Backups',
+                    subtitle: 'Made automatically before the first change',
+                    trailing: Text(
+                      '${controller.backups().length}',
+                      style: context.text.bodySmall,
+                    ),
+                    onTap: () => showBackupsSheet(context, controller),
+                  ),
+                  _tile(
+                    context,
+                    icon: Icons.file_open_outlined,
+                    title: 'Import a .qbs file',
+                    subtitle: 'Copy a file from your downloads or another app',
+                    onTap: () async {
+                      try {
+                        final count = await pickAndImportQbs(context, controller);
+                        if (count != null && context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text(
+                                'Imported $count worksheet${count == 1 ? '' : 's'}')),
+                          );
+                        }
+                      } catch (error) {
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(error
+                                  .toString()
+                                  .replaceFirst('InvalidQbsException: ', '')),
+                              backgroundColor: context.scheme.error,
+                            ),
+                          );
+                        }
+                      }
+                    },
+                  ),
+                  _tile(
+                    context,
+                    icon: Icons.ios_share,
+                    title: 'Share a copy of this file',
+                    subtitle: 'For your accountant, or another device',
+                    onTap: () => shareQbsCopy(controller),
+                  ),
+                  _tile(
+                    context,
+                    icon: Icons.save_outlined,
+                    title: 'Back up now',
+                    subtitle: 'A consistent snapshot taken by SQLite',
+                    onTap: () {
+                      final path = controller.createBackupNow();
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                              'Backup written: ${path.split(Platform.pathSeparator).last}'),
+                        ),
+                      );
+                    },
+                  ),
+                  _tile(
+                    context,
+                    icon: Icons.monitor_heart_outlined,
+                    title: 'Data health',
+                    subtitle: controller.warnings.isEmpty
+                        ? 'No problems found'
+                        : '${controller.warnings.length} note${controller.warnings.length == 1 ? '' : 's'} to check',
+                    trailing: Icon(
+                      controller.warnings.isEmpty
+                          ? Icons.check_circle_outline
+                          : Icons.warning_amber_rounded,
+                      size: 20,
+                      color: controller.warnings.isEmpty
+                          ? context.tint.ok
+                          : context.tint.warningFg,
+                    ),
+                    onTap: () => showDataHealthSheet(context, controller),
+                  ),
+                ],
+              ),
+              const SectionHeading('Appearance'),
+              SectionCard(
+                padding: const EdgeInsets.all(12),
+                child: SegmentedButton<ThemeMode>(
+                  segments: const [
+                    ButtonSegment(
+                        value: ThemeMode.system,
+                        label: Text('System'),
+                        icon: Icon(Icons.brightness_auto_outlined, size: 17)),
+                    ButtonSegment(
+                        value: ThemeMode.light,
+                        label: Text('Light'),
+                        icon: Icon(Icons.light_mode_outlined, size: 17)),
+                    ButtonSegment(
+                        value: ThemeMode.dark,
+                        label: Text('Dark'),
+                        icon: Icon(Icons.dark_mode_outlined, size: 17)),
+                  ],
+                  selected: {controller.themeMode},
+                  showSelectedIcon: false,
+                  onSelectionChanged: (value) =>
+                      controller.setThemeMode(value.first),
+                ),
+              ),
+              const SectionHeading(
+                'ATO rates',
+                caption: 'The “up to date” part of the app',
+              ),
+              _ratesCard(context),
+              const SectionHeading('About'),
+              _settingsCard(
+                context,
+                children: [
+                  _tile(
+                    context,
+                    icon: Icons.offline_bolt_outlined,
+                    title: 'BAS Mate 1.0.0',
+                    subtitle: 'No network code runs unless you check for rates',
+                  ),
+                  _tile(
+                    context,
+                    icon: Icons.code,
+                    title: 'Open source',
+                    subtitle: 'MIT licensed · github.com/ThatPikaga/OpenAusBAS',
+                    onTap: () => launchUrl(
+                      Uri.parse('https://github.com/ThatPikaga/OpenAusBAS'),
+                      mode: LaunchMode.externalApplication,
+                    ),
+                  ),
+                  _tile(
+                    context,
+                    icon: Icons.gavel_outlined,
+                    title: 'Not tax advice, does not lodge',
+                    subtitle: 'Check every figure with the ATO or your accountant',
+                    onTap: () => _showLegal(context),
+                  ),
+                  _tile(
+                    context,
+                    icon: Icons.menu_book_outlined,
+                    title: 'ATO BAS guidance',
+                    subtitle: 'ato.gov.au · what each label means',
+                    onTap: () => launchUrl(
+                      Uri.parse(
+                          'https://www.ato.gov.au/businesses-and-organisations/preparing-lodging-and-paying/business-activity-statements-bas'),
+                      mode: LaunchMode.externalApplication,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 18),
+              Center(
+                child: Text(
+                  'Made for Australian businesses · data stays on your device',
+                  style: context.text.bodySmall!.copyWith(fontSize: 10.5),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _worksheetCard(BuildContext context, dynamic ws) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: context.tint.bas,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+            color: context.tint.basHead.withValues(alpha: context.isDark ? 1 : 0.6)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              IconBadge(
+                icon: Icons.storefront_outlined,
+                background: context.scheme.surface.withValues(alpha: 0.75),
+                foreground: context.scheme.primary,
+                size: 40,
+              ),
+              const SizedBox(width: 11),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(ws.businessName,
+                        style: context.text.titleMedium!.copyWith(fontSize: 15.5)),
+                    const SizedBox(height: 2),
+                    Row(
+                      children: [
+                        if (validAbn(ws.abn)) ...[
+                          Icon(Icons.verified_outlined,
+                              size: 13, color: context.tint.ok),
+                          const SizedBox(width: 4),
+                        ],
+                        Text(
+                          abnLine(ws),
+                          style: context.text.bodySmall!.copyWith(fontSize: 11),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              _headerStat(context, 'Financial year', 'FY ${ws.fy}'),
+              _headerStat(
+                  context,
+                  'GST rate',
+                  '${(ws.gst <= 1 ? ws.gst * 100 : ws.gst).toStringAsFixed(ws.gst % 1 == 0 ? 0 : 1)}%'),
+              _headerStat(
+                context,
+                'Rows',
+                '${controller.income.length + controller.expenses.length + controller.wages.length}',
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              Expanded(
+                child: FilledButton.icon(
+                  onPressed: () => showWorksheetPicker(context, controller),
+                  icon: const Icon(Icons.swap_horiz, size: 18),
+                  label: const Text('Worksheets'),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () => openNewWorksheetPage(context, controller),
+                  icon: const Icon(Icons.add, size: 18),
+                  label: const Text('New'),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _headerStat(BuildContext context, String label, String value) {
+    return Expanded(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label.toUpperCase(),
+              style: context.text.labelSmall!
+                  .copyWith(fontSize: 8.5, letterSpacing: 0.6)),
+          const SizedBox(height: 2),
+          Text(value,
+              style: context.text.bodyMedium!.copyWith(
+                  fontSize: 12.5, fontWeight: FontWeight.w700)),
+        ],
+      ),
+    );
+  }
+
+  Widget _ratesCard(BuildContext context) {
+    final rules = controller.atoRules;
+    final ws = controller.worksheet;
+    final superRate =
+        ws == null ? null : rules.superRate(ws.taxYear);
+    final days = rules.daysSinceChecked;
+    final stale = days != null && days > 365;
+    return SectionCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              IconBadge(
+                icon: Icons.percent,
+                background: stale ? context.tint.warningBg : context.tint.income,
+                foreground: stale ? context.tint.warningFg : context.tint.ok,
+                size: 38,
+              ),
+              const SizedBox(width: 11),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Rate table',
+                        style: context.text.titleMedium!.copyWith(fontSize: 14)),
+                    Text(
+                      rules.checkedOn.isEmpty
+                          ? 'Bundled rates'
+                          : 'Checked ${_niceDate(rules.checkedOn)}'
+                              '${days == null ? '' : ' · ${days}d ago'}',
+                      style: context.text.bodySmall!.copyWith(fontSize: 11),
+                    ),
+                  ],
+                ),
+              ),
+              if (stale)
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: context.tint.warningBg,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text('check ATO',
+                      style: context.text.labelSmall!.copyWith(
+                          fontSize: 9,
+                          color: context.tint.warningFg,
+                          letterSpacing: 0.2)),
+                ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              _ratePill(context, 'GST', '${(rules.gstRate * 100).toStringAsFixed(0)}%'),
+              const SizedBox(width: 8),
+              _ratePill(
+                context,
+                'Super${ws == null ? '' : ' FY ${ws.fy}'}',
+                superRate == null
+                    ? '—'
+                    : '${(superRate * 100).toStringAsFixed(1)}%',
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            onPressed: _checkingRules ? null : _checkRates,
+            icon: _checkingRules
+                ? const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2))
+                : const Icon(Icons.refresh, size: 18),
+            label: Text(_checkingRules ? 'Checking…' : 'Check for updates'),
+          ),
+          if (_rulesMessage != null) ...[
+            const SizedBox(height: 8),
+            Text(_rulesMessage!,
+                style: context.text.bodySmall!.copyWith(fontSize: 11.5)),
+          ],
+          const SizedBox(height: 8),
+          Text(
+            'Rates come from the OpenAusBAS rules.json table. BAS Mate only '
+            'downloads it when you ask, and never uploads anything.',
+            style: context.text.bodySmall!.copyWith(fontSize: 10.8),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _ratePill(BuildContext context, String label, String value) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: context.tint.sunken,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(label,
+                  style: context.text.bodySmall!.copyWith(fontSize: 11)),
+            ),
+            Text(value,
+                style: moneyStyle(context, size: 14, weight: FontWeight.w800)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  String _niceDate(String iso) {
+    final d = DateTime.tryParse(iso);
+    if (d == null) return iso;
+    return '${d.day}/${d.month}/${d.year}';
+  }
+
+  Future<void> _checkRates() async {
+    setState(() {
+      _checkingRules = true;
+      _rulesMessage = null;
+    });
+    try {
+      final updated = await controller.checkRulesForUpdates();
+      if (!mounted) return;
+      setState(() {
+        _rulesMessage = updated
+            ? 'A newer rate table was downloaded and is now in use.'
+            : 'Already up to date with the published table.';
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _rulesMessage =
+            'Could not check for updates: ${error.toString().replaceFirst('SocketException: ', '').replaceFirst('HttpException: ', '')}';
+      });
+    } finally {
+      if (mounted) setState(() => _checkingRules = false);
+    }
+  }
+
+  Widget _settingsCard(BuildContext context,
+      {required List<Widget> children}) {
+    return SectionCard(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Column(
+        children: [
+          for (var i = 0; i < children.length; i++) ...[
+            children[i],
+            if (i < children.length - 1)
+              Divider(
+                  height: 1,
+                  indent: 52,
+                  color: context.scheme.outlineVariant),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _tile(
+    BuildContext context, {
+    required IconData icon,
+    required String title,
+    String? subtitle,
+    Widget? trailing,
+    VoidCallback? onTap,
+  }) {
+    return ListTile(
+      leading: Icon(icon, size: 21),
+      title: Text(title,
+          style: context.text.bodyMedium!
+              .copyWith(fontWeight: FontWeight.w600, fontSize: 13.5)),
+      subtitle: subtitle == null
+          ? null
+          : Text(subtitle,
+              style: context.text.bodySmall!.copyWith(fontSize: 11.2)),
+      trailing: trailing ??
+          (onTap == null
+              ? null
+              : Icon(Icons.chevron_right,
+                  size: 19, color: context.scheme.onSurfaceVariant)),
+      onTap: onTap,
+      dense: true,
+    );
+  }
+
+  Future<void> _showLegal(BuildContext context) async {
+    await showBasSheet<void>(
+      context,
+      builder: (ctx) => SheetBody(
+        children: [
+          SheetHeader('Legal', subtitle: 'The short version, in plain English'),
+          Text(
+            'BAS Mate reads and edits your own .qbs file and applies the ATO\'s '
+            'published BAS rules to the rows inside it. It does not lodge a BAS, '
+            'give tax advice, or send your data anywhere.\n\n'
+            'A stale rate table, a wrong GST treatment or a transaction filed in '
+            'the wrong quarter can mean an amended BAS and penalties. Check every '
+            'figure against the ATO or your accountant before you submit.\n\n'
+            'The app is MIT licensed. It is not affiliated with the ATO or with '
+            'any BAS software vendor.',
+            style: ctx.text.bodyMedium!.copyWith(fontSize: 13, height: 1.55),
+          ),
+          const SizedBox(height: 18),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Understood'),
+          ),
+        ],
+      ),
+    );
+  }
+}
