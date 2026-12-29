@@ -12,8 +12,9 @@ import 'theme/app_theme.dart';
 import 'share.dart';
 import 'widgets/common.dart';
 
-String _slug(String text) =>
-    text.replaceAll(RegExp(r'[^A-Za-z0-9]+'), '-').replaceAll(RegExp('-+'), '-');
+String _slug(String text) => text
+    .replaceAll(RegExp(r'[^A-Za-z0-9]+'), '-')
+    .replaceAll(RegExp('-+'), '-');
 
 String _stamp() {
   final now = DateTime.now();
@@ -65,53 +66,90 @@ Future<void> shareStoredFile(AppController controller, AppFile file) async {
   );
 }
 
-String basCsv(AppController controller) {
+String basCsv(AppController controller) =>
+    _basTable(controller, separator: ',');
+
+String basTsv(AppController controller) =>
+    _basTable(controller, separator: '\t');
+
+/// The BAS figures as delimited text. CSV quotes the label column; TSV does not.
+String _basTable(AppController controller, {required String separator}) {
   final ws = controller.worksheet!;
   final period = controller.isAnnual
       ? 'Annual'
       : '${bas.quarterShort[controller.selectedQuarter]}'
-          ' ${bas.quarterMonths[controller.selectedQuarter]}';
+            ' ${bas.quarterMonths[controller.selectedQuarter]}';
+  String row(String label, String code, String amount) =>
+      [separator == ',' ? '"$label"' : label, code, amount].join(separator);
   final buffer = StringBuffer()
-    ..writeln('Label,Code,Amount')
-    ..writeln('Financial year,${ws.fy},')
-    ..writeln('Period,$period,');
+    ..writeln(row('Label', 'Code', 'Amount'))
+    ..writeln(row('Financial year', ws.fy, ''))
+    ..writeln(row('Period', period, ''));
   for (final key in bas.fieldKeys) {
     final value = controller.basValues[key] ?? 0;
-    if (value.abs() > 0.00001 ||
-        const ['8A', '8B', '9'].contains(key)) {
-      buffer.writeln('"${bas.basLabels[key]}",$key,${value.toStringAsFixed(2)}');
+    if (value.abs() > 0.00001 || const ['8A', '8B', '9'].contains(key)) {
+      buffer.writeln(
+        row(bas.basLabels[key] ?? key, key, value.toStringAsFixed(2)),
+      );
     }
   }
   return buffer.toString();
 }
 
+/// Runs an export or a BAS edit and reports a failure in a snackbar instead of
+/// throwing.
+Future<void> guardAction(
+  BuildContext context,
+  Future<void> Function() run,
+) async {
+  try {
+    await run();
+  } catch (error) {
+    if (context.mounted) _showError(context, error);
+  }
+}
+
 Future<void> shareBasSummary(AppController controller) async {
   final ws = controller.worksheet!;
-  final period = controller.isAnnual ? 'Annual' : 'Q${controller.selectedQuarter}';
+  final period = controller.isAnnual
+      ? 'Annual'
+      : 'Q${controller.selectedQuarter}';
   await shareText(
     controller.basSummary(),
     subject: 'BAS ${ws.fy} $period — ${ws.businessName}',
   );
 }
 
-Future<void> copyBasSummary(BuildContext context, AppController controller) async {
+Future<void> copyBasSummary(
+  BuildContext context,
+  AppController controller,
+) async {
   await Clipboard.setData(ClipboardData(text: controller.basSummary()));
   if (context.mounted) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('BAS summary copied')),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(const SnackBar(content: Text('BAS summary copied')));
   }
 }
 
-Future<void> shareBasCsvFile(AppController controller) async {
+Future<void> shareBasCsvFile(AppController controller) =>
+    _shareBasTable(controller, 'csv', basCsv(controller));
+
+Future<void> shareBasTsvFile(AppController controller) =>
+    _shareBasTable(controller, 'tsv', basTsv(controller));
+
+Future<void> _shareBasTable(
+  AppController controller,
+  String extension,
+  String contents,
+) async {
   final ws = controller.worksheet!;
   final period = controller.isAnnual
       ? 'Annual'
       : 'Q${controller.selectedQuarter}';
   await _deliver(
     controller,
-    'BAS ${_slug(ws.businessName)} ${ws.fy} $period.csv',
-    basCsv(controller),
+    'BAS ${_slug(ws.businessName)} ${ws.fy} $period.$extension',
+    contents,
     subject: 'BAS ${ws.fy} $period — ${ws.businessName}',
   );
 }
@@ -153,8 +191,8 @@ Future<void> shareRecordsPdf(
   final name = kind == 'income'
       ? 'Income'
       : kind == 'expenses'
-          ? 'Expenses'
-          : 'Wages';
+      ? 'Expenses'
+      : 'Wages';
   final period = quarter == null ? 'All year' : 'Q$quarter';
   final bytes = pdf.recordsPdfBytes(
     kind: kind,
@@ -192,10 +230,7 @@ Future<void> shareReportPdfFile(
   );
 }
 
-Future<void> shareRecordsCsv(
-  AppController controller,
-  String kind,
-) async {
+Future<void> shareRecordsCsv(AppController controller, String kind) async {
   final ws = controller.worksheet!;
   final period = controller.isAnnual
       ? 'Annual'
@@ -203,8 +238,8 @@ Future<void> shareRecordsCsv(
   final name = kind == 'income'
       ? 'Income'
       : kind == 'expenses'
-          ? 'Expenses'
-          : 'Wages';
+      ? 'Expenses'
+      : 'Wages';
   await _deliver(
     controller,
     '$name ${_slug(ws.businessName)} ${ws.fy} $period.csv',
@@ -275,6 +310,19 @@ Future<void> showBasShareSheet(
             Navigator.of(ctx).pop();
             try {
               await shareBasCsvFile(controller);
+            } catch (error) {
+              if (context.mounted) _showError(context, error);
+            }
+          },
+        ),
+        _ShareOption(
+          icon: Icons.table_rows_outlined,
+          title: 'Export BAS TSV',
+          subtitle: 'The same figures, tab-separated for spreadsheets',
+          onTap: () async {
+            Navigator.of(ctx).pop();
+            try {
+              await shareBasTsvFile(controller);
             } catch (error) {
               if (context.mounted) _showError(context, error);
             }
@@ -407,12 +455,18 @@ class _ShareOption extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(title,
-                          style: context.text.bodyMedium!
-                              .copyWith(fontWeight: FontWeight.w700, fontSize: 13.5)),
+                      Text(
+                        title,
+                        style: context.text.bodyMedium!.copyWith(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 13.5,
+                        ),
+                      ),
                       const SizedBox(height: 1),
-                      Text(subtitle,
-                          style: context.text.bodySmall!.copyWith(fontSize: 11.5)),
+                      Text(
+                        subtitle,
+                        style: context.text.bodySmall!.copyWith(fontSize: 11.5),
+                      ),
                     ],
                   ),
                 ),

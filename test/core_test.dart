@@ -1,10 +1,10 @@
 import 'package:bas_mate/core/abn.dart';
 import 'package:bas_mate/core/bas.dart' as bas;
-import 'package:bas_mate/core/calculator.dart';
 import 'package:bas_mate/core/money.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-Map<String, Object?> inc(String date, String type, double amount, double gst) => {
+Map<String, Object?> inc(String date, String type, double amount, double gst) =>
+    {
       'entry_date': date,
       'income_type': type,
       'amount': amount,
@@ -26,21 +26,23 @@ Map<String, Object?> exp(
     'expense_type': type,
     'amount': amount,
     'business_use': businessUse,
-    'business_amount':
-        businessAmount ?? roundCents(amount * businessUse / 100),
+    'business_amount': businessAmount ?? roundCents(amount * businessUse / 100),
     'nett_gst': roundCents(amount - gstValue),
     'gst': gstValue,
   };
 }
 
 Map<String, Object?> wage(
-        String date, String type, double amount, double withheld) =>
-    {
-      'entry_date': date,
-      'withheld_type': type,
-      'wage': amount,
-      'withheld': withheld,
-    };
+  String date,
+  String type,
+  double amount,
+  double withheld,
+) => {
+  'entry_date': date,
+  'withheld_type': type,
+  'wage': amount,
+  'withheld': withheld,
+};
 
 void main() {
   group('ABN', () {
@@ -109,7 +111,9 @@ void main() {
 
     test('partial business use', () {
       final v = bas.computeBas(
-        expenses: [exp('2024-01-10', 'Non-Capital Expense', 1100, businessUse: 50)],
+        expenses: [
+          exp('2024-01-10', 'Non-Capital Expense', 1100, businessUse: 50),
+        ],
         fyEnd: 2024,
       );
       expect(v['G11'], 550);
@@ -182,12 +186,22 @@ void main() {
         {'label': 'G21', 'quarter': 3, 'amount': 500.0},
       ];
       var v = bas.computeBas(
-          income: income, expenses: expenses, extras: extras, fyEnd: 2024, quarter: 3);
+        income: income,
+        expenses: expenses,
+        extras: extras,
+        fyEnd: 2024,
+        quarter: 3,
+      );
       expect(v['1A'], 500);
       expect(v['1B'], 0);
       extras.add({'label': 'G23', 'quarter': 3, 'amount': 450.0});
       v = bas.computeBas(
-          income: income, expenses: expenses, extras: extras, fyEnd: 2024, quarter: 3);
+        income: income,
+        expenses: expenses,
+        extras: extras,
+        fyEnd: 2024,
+        quarter: 3,
+      );
       expect(v['1A'], 450);
     });
 
@@ -242,7 +256,9 @@ void main() {
             'gst': 0.0,
           },
         ],
-        expenses: [exp('2024-01-11', 'Non-Capital Expense', 110, businessUse: 0)],
+        expenses: [
+          exp('2024-01-11', 'Non-Capital Expense', 110, businessUse: 0),
+        ],
         wages: [
           {
             'id': 9,
@@ -259,60 +275,6 @@ void main() {
       expect(text, contains('0% business use'));
       expect(text, contains('missing category'));
       expect(text, contains('missing employee'));
-    });
-  });
-
-  group('calculator', () {
-    test('simple GST', () {
-      final r = calculateBas(g1: 1100, g10: 550);
-      expect(r['1A'], 100);
-      expect(r['1B'], 50);
-      expect(r['9'], 50);
-    });
-
-    test('option 3', () {
-      final r = calculateBas(gstOption: 3, g21: 400);
-      expect(r['1A'], 400);
-      expect(r['1B'], 0);
-    });
-
-    test('wages', () {
-      final r = calculateBas(w1: 5000, w2: 1000, w3: 200, w4: 100);
-      expect(r['W5'], 1300);
-    });
-
-    test('G1 exclusive of GST', () {
-      expect(calculateBas(g1: 1100)['1A'], 100);
-      expect(calculateBas(g1: 1100, g1IncludesGst: false)['1A'], 110);
-    });
-
-    test('extra labels flow into totals', () {
-      final r = calculateBas(
-        g1: 1100,
-        g10: 550,
-        w2: 100,
-        w4: 50,
-        payg5a: 40,
-        wet1c: 10,
-        luxury1e: 5,
-        fbt6a: 2,
-        deferred7: 3,
-        fuelOver7c: 1,
-        wetRefund1d: 4,
-        luxuryRefund1f: 2,
-        paygCredit5b: 6,
-        fbtCredit6b: 1,
-        fuelCredit7d: 8,
-      );
-      expect(r['8A'], 311);
-      expect(r['8B'], 71);
-      expect(r['9'], 240);
-    });
-
-    test('validation keeps bad G1 visible', () {
-      final r = calculateBas(g1: 100, g2: 80, g3: 50);
-      expect(r.error, contains('G1'));
-      expect(r['G1'], 100);
     });
   });
 }

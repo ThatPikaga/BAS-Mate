@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/app_controller.dart';
 import '../services/sound_service.dart';
-import 'calculator/calculator_screen.dart';
 import 'records/transaction_editor.dart';
 import 'home/bas_screen.dart';
 import 'records/records_screen.dart';
@@ -25,7 +24,7 @@ class _AppShellState extends State<AppShell> {
   int _index = 0;
 
   final List<GlobalKey> _tabKeys = List.generate(
-    5,
+    4,
     (i) => GlobalKey(debugLabel: 'nav-tab-$i'),
   );
   bool _tutorialVisible = false;
@@ -37,7 +36,7 @@ class _AppShellState extends State<AppShell> {
       chapter: 'Getting started & worksheets',
       title: 'Welcome to OpenAusBAS',
       body:
-          'This guided tour walks through every part of the app in twelve short '
+          'This guided tour walks through every part of the app in eleven short '
           'chapters. Use Next and Back to move around, review the progress and '
           'chapter label at the top of each card, or tap Skip to close it. You '
           'can replay the whole tour whenever you like from Settings → '
@@ -48,14 +47,15 @@ class _AppShellState extends State<AppShell> {
       chapter: 'Getting started & worksheets',
       title: 'Your BAS home',
       body:
-          'The BAS tab opens on the current worksheet. The top bar shows the '
-          'business name, financial year, selected period and row count; tap '
-          'it to switch worksheets. Use the Q1–Q4 and Annual pills to change '
-          'the period. The large card shows label 9 (payment or refund), the '
-          '8A/8B split and a small chart of each quarter. Below it are the due '
-          'date, the Income / Expense / Wage quick-add buttons, smart checks '
-          'and the BAS label groups. The share icon exports or copies the '
-          'current figures.',
+          'The BAS tab opens on the current worksheet. The header shows the '
+          'business name, financial year and selected period; tap it to switch '
+          'worksheets. The Annual, Q1–Q4 and Monthly chips choose the period. '
+          'Monthly opens a read-only month-by-month GST and PAYG summary that '
+          'can be shared as a PDF. Below them sit the due date, the Income / '
+          'Expense / Wage quick-add buttons, smart checks and the BAS cards. '
+          'The PDF, CSV and TSV buttons at the bottom export the period on '
+          'screen, and the share icon at the top adds a text summary, Copy '
+          'summary and the .qbs file.',
       tabIndex: 0,
       targetKey: _tabKeys[0],
     ),
@@ -87,8 +87,8 @@ class _AppShellState extends State<AppShell> {
           'stores a superannuation rate. You can also type a new category or '
           'employee while adding a row, and duplicates prompt for '
           'confirmation first.',
-      tabIndex: 4,
-      targetKey: _tabKeys[4],
+      tabIndex: 3,
+      targetKey: _tabKeys[3],
     ),
     TutorialStep(
       chapter: 'Income, expenses & receipts',
@@ -159,52 +159,53 @@ class _AppShellState extends State<AppShell> {
     ),
     TutorialStep(
       chapter: 'BAS labels & lodging',
-      title: 'Sales, purchases and GST labels',
+      title: 'Reporting option, sales and purchases',
       body:
-          'The Sales card shows G1 Total sales, G2 Export sales, G3 Other '
-          'GST-free sales and 1A GST on sales. 1A is the GST inside G1 − G2 − '
-          'G3, normally one eleventh when sales include GST. Under Purchases, '
-          'G10 Capital purchases and G11 Non-capital purchases hold the '
-          'business-use share of expenses, and 1B is the business share of '
-          'GST paid on them. GST reporting option is chosen per quarter in '
-          'Other ATO labels: option 1 calculates GST from sales, while option '
-          '3 uses the PAYG instalment amount G21 (or varied amount G23) at 1A '
-          'and leaves 1B blank.',
+          'The Reporting option card sets the GST option for the selected '
+          'quarter. Option 1 calculates GST from sales and reports quarterly '
+          'and is the default; option 2 calculates quarterly and reports '
+          'annually; option 3 pays the GST instalment amount, so G21 (or G23 '
+          'if varied) goes to 1A and 1B is left blank. The GST card lists G1 '
+          'Total sales (income is stored with GST included, so G1 always '
+          'includes GST), G2 Export sales, G3 Other GST-free sales, G10 '
+          'Capital purchases and G11 Non-capital purchases. 1A is the GST '
+          'inside G1 − G2 − G3, normally one eleventh, and 1B is the business '
+          'share of the GST paid on G10 and G11. The annual view is read-only.',
       tabIndex: 0,
       targetKey: _tabKeys[0],
     ),
     TutorialStep(
       chapter: 'BAS labels & lodging',
-      title: 'PAYG, other labels and extras',
+      title: 'PAYG, the summaries and amounts you edit',
       body:
-          'The PAYG withholding card shows W1 Total salary and wages, W2 '
-          'Amounts withheld from W1, W3 Other amounts withheld, W4 Withheld '
-          'with no ABN quoted and W5 Total withheld (W2 + W3 + W4). Tap 5A or '
-          'Other ATO labels → Adjust to open the extras sheet for a quarter: '
-          '5A PAYG instalment and 5B credit from a PAYG variation; 1C Wine '
-          'equalisation tax and 1D WET refundable; 1E Luxury car tax and 1F '
-          'LCT refundable; 6A FBT instalment and 6B FBT credit; 7 Deferred '
-          'company instalment; 7C Fuel tax credit over-claim and 7D Fuel tax '
-          'credit; W4; G21/G23 for GST option 3; and the PAYG instalment '
-          'method fields T1, T2, T3, T7, T8, T9 and T11. Amounts you owe are '
-          'summed into 8A, amounts the ATO owes you into 8B, and 9 is 8A minus '
-          '8B (negative means a refund).',
+          'The PAYG card shows W1 Total salary and wages, W2 Amounts withheld '
+          'from W1, W4 Withheld with no ABN quoted (entered per quarter), W3 '
+          'Other amounts withheld and W5 Total withheld (W2 + W3 + W4). The '
+          'two summary cards hold the rest. Amounts you owe are 1A, 1C, 1E, 4 '
+          '(W5), 5A, 6A, 7 and 7C; amounts the ATO owes you are 1B, 1D, 1F, '
+          '5B, 6B and 7D. Tap a row with the pencil to enter its amount for '
+          'the selected quarter. 5A opens the PAYG instalment settings: enter '
+          'T7 from the ATO, or a varied T8 or T9 (5A uses T9, then T8, then '
+          'T7), and the reason code T4. Other ATO labels holds every label, '
+          'the PAYG method T1–T11 and the GST instalments G21 and G23. 8A adds '
+          'the amounts you owe and 8B the amounts the ATO owes you.',
       tabIndex: 0,
       targetKey: _tabKeys[0],
     ),
     TutorialStep(
       chapter: 'BAS labels & lodging',
-      title: 'Checks, sharing and the lodging disclaimer',
+      title: 'Payment, checks, sharing and the lodging disclaimer',
       body:
-          'The BAS screen highlights rows that need attention and shows smart '
-          'checks for GST anomalies, repeating bills, missing categories and '
-          'empty quarters. The share button offers Share as text, Export BAS '
-          'CSV, Export BAS PDF, Copy summary and Share the .qbs file. The footer '
-          'records which '
-          'ATO rate table was used. OpenAusBAS only calculates from your .qbs '
-          'data: it does not lodge a BAS, give tax advice or send anything to '
-          'the ATO. Always check every figure against the ATO or your '
-          'accountant before submitting.',
+          'The payment card answers whether 8A is more than 8B and shows 9 as '
+          'the amount owing to the ATO or the refund, with the workings for 8A, '
+          '8B and 9 underneath. Smart checks flag GST anomalies, repeating '
+          'bills, missing categories and empty quarters. The PDF, CSV and TSV '
+          'buttons export the period on screen; the share icon also offers a '
+          'plain-text summary, Copy summary and the .qbs file. The footer '
+          'records which ATO rate table was used. OpenAusBAS only calculates '
+          'from your .qbs data: it does not lodge a BAS, give tax advice or '
+          'send anything to the ATO. Always check every figure against the ATO '
+          'or your accountant before submitting.',
       tabIndex: 0,
       targetKey: _tabKeys[0],
     ),
@@ -244,9 +245,9 @@ class _AppShellState extends State<AppShell> {
       title: 'Sharing, PDF/CSV exports and .qbs copies',
       body:
           'There are several ways to take your figures with you. On the BAS '
-          'tab, the share icon offers a plain-text summary, a BAS PDF and CSV '
-          'with every label code and amount, copying the summary, or sharing '
-          'the whole .qbs file. Reports has a share button for the current '
+          'tab, the PDF, CSV and TSV buttons export every label code and amount '
+          'for the period on screen, and the share icon offers a plain-text '
+          'summary, copying the summary, or sharing the whole .qbs file. Reports has a share button for the current '
           'table as PDF or CSV, Records has Export this list as PDF or CSV in '
           'its menu (PDF follows the selected kind, quarter and search), and '
           'Settings → Data can share a data file or a backup. On Android this '
@@ -256,23 +257,6 @@ class _AppShellState extends State<AppShell> {
           'in the desktop companion.',
       tabIndex: 2,
       targetKey: _tabKeys[2],
-    ),
-    TutorialStep(
-      chapter: 'Calculator',
-      title: 'BAS, GST and PAYG scratchpad',
-      body:
-          'The Calc tab is a scratchpad for what-if numbers and never changes '
-          'your .qbs file. Enter GST option 1 or 3, G1 Total sales, G2 Export '
-          'sales, G3 Other GST-free, G10 Capital purchases and G11 Non-capital '
-          'purchases, plus W1–W4 for withholding. Toggle whether G1 includes '
-          'GST; option 3 exposes G21 and G23. Expand More ATO labels for 1C, '
-          '1D, 1E, 1F, 5A, 5B, 6A, 6B, 7, 7C and 7D. The bottom bar shows 1A, '
-          '1B, W5, 8A, 8B and 9; tap it for the workings, copy a summary or '
-          'share it. Load from worksheet prefills the current period, and the '
-          'menu can clear all fields. GST follows the rate table for the '
-          'worksheet.',
-      tabIndex: 3,
-      targetKey: _tabKeys[3],
     ),
     TutorialStep(
       chapter: 'Records',
@@ -303,8 +287,8 @@ class _AppShellState extends State<AppShell> {
           'accountant or another device. Import a .qbs file validates it '
           'before making it active. Keep a copy somewhere real: clearing '
           'browser or app storage removes local files.',
-      tabIndex: 4,
-      targetKey: _tabKeys[4],
+      tabIndex: 3,
+      targetKey: _tabKeys[3],
     ),
     TutorialStep(
       chapter: 'Cloud sync & backups',
@@ -320,8 +304,8 @@ class _AppShellState extends State<AppShell> {
           'without touching local books. If both sides changed, both are '
           'kept and the losing copy becomes a timestamped conflict backup in '
           'Backups. Tokens stay on this device.',
-      tabIndex: 4,
-      targetKey: _tabKeys[4],
+      tabIndex: 3,
+      targetKey: _tabKeys[3],
     ),
     TutorialStep(
       chapter: 'Settings & updates',
@@ -338,8 +322,8 @@ class _AppShellState extends State<AppShell> {
           'legal disclaimer and ATO guidance link. Hosted web builds also '
           'check version.json and prompt New version available with Later or '
           'Update, which refreshes the service worker and caches.',
-      tabIndex: 4,
-      targetKey: _tabKeys[4],
+      tabIndex: 3,
+      targetKey: _tabKeys[3],
     ),
     const TutorialStep(
       chapter: 'All set',
@@ -469,12 +453,6 @@ class _AppShellState extends State<AppShell> {
       ),
       NavigationDestination(
         key: _tabKeys[3],
-        icon: const Icon(Icons.calculate_outlined),
-        selectedIcon: const Icon(Icons.calculate),
-        label: 'Calc',
-      ),
-      NavigationDestination(
-        key: _tabKeys[4],
         icon: Badge(
           isLabelVisible: warnCount > 0,
           smallSize: 7,
@@ -522,7 +500,6 @@ class _AppShellState extends State<AppShell> {
               ),
               RecordsScreen(controller: widget.controller),
               ReportsScreen(controller: widget.controller),
-              CalculatorScreen(controller: widget.controller),
               SettingsScreen(
                 controller: widget.controller,
                 onReplayTutorial: _startTutorial,
