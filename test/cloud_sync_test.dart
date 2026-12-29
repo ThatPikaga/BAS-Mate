@@ -116,9 +116,8 @@ void main() {
 
   setUp(() {
     tmp = Directory.systemTemp.createTempSync('openausbas_sync_test');
-    paths = AppPaths(
-      IoFs(root: tmp.path, scratchDir: '${tmp.path}/tmp'),
-    )..ensureDirs();
+    paths = AppPaths(IoFs(root: tmp.path, scratchDir: '${tmp.path}/tmp'))
+      ..ensureDirs();
     drive = FakeDrive();
     localPath = paths.defaultQbsPath;
   });
@@ -166,9 +165,11 @@ void main() {
     );
     drive.bytes = remoteBytes;
     var replaced = false;
-    final result = await engine(beforeReplace: () async {
-      replaced = true;
-    }).sync();
+    final result = await engine(
+      beforeReplace: () async {
+        replaced = true;
+      },
+    ).sync();
 
     expect(result.action, SyncAction.download);
     expect(result.pulled, isTrue);
@@ -205,11 +206,7 @@ void main() {
   test('pushes local changes when the remote copy is unchanged', () async {
     final localBytes = _createQbs(paths, localPath, 'Local Changed');
     final remoteTime = DateTime.utc(2025, 1, 2);
-    drive.file = RemoteFile(
-      id: 'remote-1',
-      modifiedTime: remoteTime,
-      size: 10,
-    );
+    drive.file = RemoteFile(id: 'remote-1', modifiedTime: remoteTime, size: 10);
     drive.bytes = Uint8List.fromList([1, 2, 3]);
 
     final result = await engine().sync(
@@ -250,69 +247,164 @@ void main() {
     expect(result.state.localHash, _hash(remoteBytes));
   });
 
-  test('conflict prefers the newer remote copy and backs up local', () async {
-    final localBytes = _createQbs(paths, localPath, 'Local Conflict');
-    final localModified = paths.fs.list(paths.dataDir)
-        .firstWhere((f) => f.path == localPath)
-        .modified;
-    final seed = paths.tempFile('remote-newer.qbs');
-    final remoteBytes = _createQbs(paths, seed, 'Remote Newer');
+  test(
+    'both sides changed returns pending conflict without mutation',
+    () async {
+      final localBytes = _createQbs(paths, localPath, 'Local Conflict');
+      final localModified = paths.fs
+          .list(paths.dataDir)
+          .firstWhere((f) => f.path == localPath)
+          .modified;
+      final seed = paths.tempFile('remote-newer.qbs');
+      final remoteBytes = _createQbs(paths, seed, 'Remote Newer');
+      paths.fs.delete(seed);
+      final remoteTime = localModified.add(const Duration(hours: 1));
+      drive.file = RemoteFile(
+        id: 'remote-1',
+        modifiedTime: remoteTime,
+        size: remoteBytes.length,
+      );
+      drive.bytes = remoteBytes;
+      final oldLocalHash = 'old-local-hash';
+      final oldRemoteTime = DateTime.utc(2024, 12, 1).toIso8601String();
+
+      final result = await engine().sync(
+        remoteTime: oldRemoteTime,
+        localHash: oldLocalHash,
+      );
+
+      expect(result.action, SyncAction.conflict);
+      expect(result.conflictPending, isTrue);
+      expect(result.conflict, isNotNull);
+      expect(result.conflict!.localSize, localBytes.length);
+      expect(result.conflict!.remoteSize, remoteBytes.length);
+      expect(result.conflict!.localModified, isNotNull);
+      expect(result.conflict!.remoteModified, remoteTime);
+      expect(result.conflictPath, isNull);
+      expect(result.pulled, isFalse);
+      expect(result.pushed, isFalse);
+      expect(result.state.remoteTime, oldRemoteTime);
+      expect(result.state.localHash, oldLocalHash);
+      expect(result.state.lastSyncAt, isNull);
+
+      // Neither side, backups nor temp files were touched.
+      expect(drive.uploadCalls, 0);
+      expect(drive.downloadCalls, 0);
+      expect(drive.bytes, remoteBytes);
+      expect(paths.fs.readBytes(localPath), localBytes);
+      expect(paths.fs.list(paths.backupsDir, suffix: '.qbs'), isEmpty);
+      expect(paths.fs.list(paths.tempDir), isEmpty);
+    },
+  );
+
+  test('resolve local uploads device copy after backing up remote', () async {
+    final localBytes = _createQbs(paths, localPath, 'Local Choice');
+    final seed = paths.tempFile('remote-choice.qbs');
+    final remoteBytes = _createQbs(paths, seed, 'Remote Choice');
     paths.fs.delete(seed);
     drive.file = RemoteFile(
       id: 'remote-1',
-      modifiedTime: localModified.add(const Duration(hours: 1)),
+      modifiedTime: DateTime.utc(2025, 5, 1),
       size: remoteBytes.length,
     );
     drive.bytes = remoteBytes;
 
-    final result = await engine().sync();
+    final pending = await engine().sync();
+    expect(pending.conflictPending, isTrue);
 
-    expect(result.action, SyncAction.conflict);
-    expect(result.pulled, isTrue);
-    expect(result.pushed, isFalse);
-    expect(result.conflictPath, isNotNull);
-    expect(result.conflictPath, contains('openausbas-conflict-'));
-    expect(paths.fs.exists(result.conflictPath!), isTrue);
-    expect(paths.fs.readBytes(result.conflictPath!), localBytes);
-    expect(paths.fs.readBytes(localPath), remoteBytes);
-    expect(result.state.localHash, _hash(remoteBytes));
-  });
-
-  test('conflict keeps the newer local copy and backs up remote', () async {
-    final localBytes = _createQbs(paths, localPath, 'Local Newer');
-    final localModified = paths.fs.list(paths.dataDir)
-        .firstWhere((f) => f.path == localPath)
-        .modified;
-    final seed = paths.tempFile('remote-older.qbs');
-    final remoteBytes = _createQbs(paths, seed, 'Remote Older');
-    paths.fs.delete(seed);
-    drive.file = RemoteFile(
-      id: 'remote-1',
-      modifiedTime: localModified.subtract(const Duration(hours: 1)),
-      size: remoteBytes.length,
-    );
-    drive.bytes = remoteBytes;
-
-    final result = await engine().sync();
+    final result = await engine().resolve(choice: 'local');
 
     expect(result.action, SyncAction.conflict);
     expect(result.pushed, isTrue);
     expect(result.pulled, isFalse);
-    expect(result.conflictPath, isNotNull);
-    expect(paths.fs.exists(result.conflictPath!), isTrue);
-    expect(paths.fs.readBytes(result.conflictPath!), localBytes);
-    expect(paths.fs.readBytes(localPath), localBytes);
-    expect(drive.bytes, localBytes);
     expect(drive.uploadCalls, 1);
-    final backups = paths.fs.list(paths.backupsDir, suffix: '.qbs');
-    expect(
-      backups.any((f) =>
-          f.path.contains('openausbas-conflict-remote-') &&
-          _sameBytes(paths.fs.readBytes(f.path), remoteBytes)),
-      isTrue,
-    );
+    expect(drive.bytes, localBytes);
+    expect(paths.fs.readBytes(localPath), localBytes);
+    expect(result.conflictPath, isNotNull);
+    expect(result.conflictPath, contains('openausbas-conflict-remote-'));
+    expect(paths.fs.exists(result.conflictPath!), isTrue);
+    expect(paths.fs.readBytes(result.conflictPath!), remoteBytes);
     expect(result.state.localHash, _hash(localBytes));
+    expect(result.state.remoteTime, isNotNull);
+    expect(result.state.lastSyncAt, isNotNull);
   });
+
+  test(
+    'resolve remote backs up local then downloads and validates remote',
+    () async {
+      final localBytes = _createQbs(paths, localPath, 'Local Choice');
+      final seed = paths.tempFile('remote-choice.qbs');
+      final remoteBytes = _createQbs(paths, seed, 'Remote Choice');
+      paths.fs.delete(seed);
+      final remoteTime = DateTime.utc(2025, 5, 1);
+      drive.file = RemoteFile(
+        id: 'remote-1',
+        modifiedTime: remoteTime,
+        size: remoteBytes.length,
+      );
+      drive.bytes = remoteBytes;
+
+      final pending = await engine().sync();
+      expect(pending.conflictPending, isTrue);
+
+      final result = await engine().resolve(choice: 'remote');
+
+      expect(result.action, SyncAction.conflict);
+      expect(result.pulled, isTrue);
+      expect(result.pushed, isFalse);
+      expect(drive.uploadCalls, 0);
+      expect(drive.downloadCalls, 1);
+      expect(paths.fs.readBytes(localPath), remoteBytes);
+      expect(result.conflictPath, isNotNull);
+      expect(result.conflictPath, contains('openausbas-conflict-'));
+      expect(paths.fs.exists(result.conflictPath!), isTrue);
+      expect(paths.fs.readBytes(result.conflictPath!), localBytes);
+      expect(result.state.localHash, _hash(remoteBytes));
+      expect(result.state.remoteTime, isNotNull);
+      expect(result.state.lastSyncAt, isNotNull);
+      expect(paths.fs.list(paths.tempDir), isEmpty);
+    },
+  );
+
+  test('resolve rejects an unknown choice', () async {
+    await expectLater(
+      engine().resolve(choice: 'something-else'),
+      throwsA(isA<CloudSyncException>()),
+    );
+  });
+
+  test(
+    'resolve remote keeps local intact when remote bytes are invalid',
+    () async {
+      final localBytes = _createQbs(paths, localPath, 'Keep Local');
+      drive.file = RemoteFile(
+        id: 'remote-1',
+        modifiedTime: DateTime.utc(2025, 5, 1),
+        size: 16,
+      );
+      drive.bytes = Uint8List.fromList('not a sqlite db'.codeUnits);
+
+      final pending = await engine().sync();
+      expect(pending.conflictPending, isTrue);
+
+      await expectLater(
+        engine().resolve(choice: 'remote'),
+        throwsA(isA<CloudSyncException>()),
+      );
+
+      expect(paths.fs.readBytes(localPath), localBytes);
+      final backups = paths.fs.list(paths.backupsDir, suffix: '.qbs');
+      expect(
+        backups.any(
+          (f) =>
+              f.path.contains('openausbas-conflict-') &&
+              _sameBytes(paths.fs.readBytes(f.path), localBytes),
+        ),
+        isTrue,
+      );
+      expect(paths.fs.list(paths.tempDir), isEmpty);
+    },
+  );
 
   test('invalid remote bytes never replace the local ledger', () async {
     final localBytes = _createQbs(paths, localPath, 'Keep Me');
@@ -325,9 +417,11 @@ void main() {
     var replaced = false;
 
     await expectLater(
-      engine(beforeReplace: () async {
-        replaced = true;
-      }).sync(
+      engine(
+        beforeReplace: () async {
+          replaced = true;
+        },
+      ).sync(
         remoteTime: DateTime.utc(2025, 1, 1).toIso8601String(),
         localHash: _hash(localBytes),
       ),
@@ -343,10 +437,12 @@ void main() {
     final localBytes = _createQbs(paths, localPath, 'Snapshot');
     final snapshotBytes = Uint8List.fromList(localBytes);
     var called = false;
-    final result = await engine(uploadSnapshot: () async {
-      called = true;
-      return snapshotBytes;
-    }).sync();
+    final result = await engine(
+      uploadSnapshot: () async {
+        called = true;
+        return snapshotBytes;
+      },
+    ).sync();
 
     expect(result.action, SyncAction.upload);
     expect(called, isTrue);
@@ -389,80 +485,87 @@ void main() {
       expect(loaded.cloudLastSyncAt, '2025-01-02T03:05:00.000Z');
     });
 
-    test('old config files load with new defaults and ignore layout keys', () async {
-      final fs = MemoryFs();
-      final configPaths = AppPaths(fs)..ensureDirs();
-      fs.writeString(
-        configPaths.configFile,
-        '{"themeMode":"dark","lastQuarter":2,"onboardingComplete":true,'
-        '"layout":"sunset","uiStyle":"sharp"}',
-      );
-      final loaded = await AppConfig.load(configPaths);
-      expect(loaded.themeMode, 'dark');
-      expect(loaded.lastQuarter, 2);
-      expect(loaded.soundEffects, isTrue);
-      expect(loaded.cloudAutoSync, isTrue);
-      expect(loaded.cloudConnected, isFalse);
-      await loaded.save(configPaths);
-      final raw = fs.readString(configPaths.configFile);
-      expect(raw.contains('"layout"'), isFalse);
-      expect(raw.contains('"uiStyle"'), isFalse);
-    });
+    test(
+      'old config files load with new defaults and ignore layout keys',
+      () async {
+        final fs = MemoryFs();
+        final configPaths = AppPaths(fs)..ensureDirs();
+        fs.writeString(
+          configPaths.configFile,
+          '{"themeMode":"dark","lastQuarter":2,"onboardingComplete":true,'
+          '"layout":"sunset","uiStyle":"sharp"}',
+        );
+        final loaded = await AppConfig.load(configPaths);
+        expect(loaded.themeMode, 'dark');
+        expect(loaded.lastQuarter, 2);
+        expect(loaded.soundEffects, isTrue);
+        expect(loaded.cloudAutoSync, isTrue);
+        expect(loaded.cloudConnected, isFalse);
+        await loaded.save(configPaths);
+        final raw = fs.readString(configPaths.configFile);
+        expect(raw.contains('"layout"'), isFalse);
+        expect(raw.contains('"uiStyle"'), isFalse);
+      },
+    );
 
-    test('web-style save awaits flush and tutorialSeen survives reload', () async {
-      final fs = _DelayedFlushFs();
-      final configPaths = AppPaths(fs)..ensureDirs();
-      final config = AppConfig()..tutorialSeen = true;
-      var saveCompleted = false;
-      final pending = config.save(configPaths).then((_) {
-        saveCompleted = true;
-      });
+    test(
+      'web-style save awaits flush and tutorialSeen survives reload',
+      () async {
+        final fs = _DelayedFlushFs();
+        final configPaths = AppPaths(fs)..ensureDirs();
+        final config = AppConfig()..tutorialSeen = true;
+        var saveCompleted = false;
+        final pending = config.save(configPaths).then((_) {
+          saveCompleted = true;
+        });
 
-      await Future<void>.delayed(Duration.zero);
-      expect(fs.flushCalls, 1);
-      expect(saveCompleted, isFalse, reason: 'save must wait for fs.flush()');
+        await Future<void>.delayed(Duration.zero);
+        expect(fs.flushCalls, 1);
+        expect(saveCompleted, isFalse, reason: 'save must wait for fs.flush()');
 
-      fs.gate.complete();
-      await pending;
-      expect(saveCompleted, isTrue);
+        fs.gate.complete();
+        await pending;
+        expect(saveCompleted, isTrue);
 
-      // Simulated full page reload / PWA restart.
-      final reloaded = await AppConfig.load(AppPaths(fs));
-      expect(reloaded.tutorialSeen, isTrue);
-    });
+        // Simulated full page reload / PWA restart.
+        final reloaded = await AppConfig.load(AppPaths(fs));
+        expect(reloaded.tutorialSeen, isTrue);
+      },
+    );
 
-    test('markTutorialSeen waits for flush and survives a simulated reload', () async {
-      final fs = _DelayedFlushFs();
-      final configPaths = AppPaths(fs)..ensureDirs();
-      final controller = AppController(configPaths);
-      await controller.init();
-      addTearDown(controller.dispose);
+    test(
+      'markTutorialSeen waits for flush and survives a simulated reload',
+      () async {
+        final fs = _DelayedFlushFs();
+        final configPaths = AppPaths(fs)..ensureDirs();
+        final controller = AppController(configPaths);
+        await controller.init();
+        addTearDown(controller.dispose);
 
-      var marked = false;
-      final pending = controller.markTutorialSeen().then((_) {
-        marked = true;
-      });
-      await Future<void>.delayed(Duration.zero);
-      expect(fs.flushCalls, 1);
-      expect(marked, isFalse);
+        var marked = false;
+        final pending = controller.markTutorialSeen().then((_) {
+          marked = true;
+        });
+        await Future<void>.delayed(Duration.zero);
+        expect(fs.flushCalls, 1);
+        expect(marked, isFalse);
 
-      fs.gate.complete();
-      await pending;
-      expect(marked, isTrue);
-      expect(controller.tutorialSeen, isTrue);
+        fs.gate.complete();
+        await pending;
+        expect(marked, isTrue);
+        expect(controller.tutorialSeen, isTrue);
 
-      final reloadedController = AppController(AppPaths(fs));
-      await reloadedController.init();
-      addTearDown(reloadedController.dispose);
-      expect(reloadedController.tutorialSeen, isTrue);
-    });
+        final reloadedController = AppController(AppPaths(fs));
+        await reloadedController.init();
+        addTearDown(reloadedController.dispose);
+        expect(reloadedController.tutorialSeen, isTrue);
+      },
+    );
   });
 
   group('GoogleAuthConfig', () {
     test('reads web_client_id and falls back to client_id', () {
-      final web = GoogleAuthConfig.fromJsonString(
-        '{"web_client_id":"web-id"}',
-      );
+      final web = GoogleAuthConfig.fromJsonString('{"web_client_id":"web-id"}');
       expect(web.clientId, 'web-id');
       expect(web.isConfigured, isTrue);
 

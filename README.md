@@ -201,9 +201,12 @@ OpenAusBAS server or account sits in the middle.
 - **Behaviour:** Auto sync pulls on open and uploads a consistent SQLite
   snapshot shortly after edits; **Sync now** runs a full check; **Disconnect**
   clears the local token and stops sync without touching local books.
-- **Conflicts:** if both sides changed since the last sync, both are kept. The
-  losing copy is saved in the app's backups folder as a timestamped
-  `openausbas-conflict-*.qbs` or `openausbas-remote-conflict-*.qbs` file, and
+- **Conflicts:** if both sides changed since the last sync (including a first
+  connection with books on both sides), a **Sync conflict** dialog asks which
+  copy to keep — **Use this device** or **Use Google Drive** — and **Not now**
+  leaves both copies untouched for the next sync. The copy not kept is saved
+  first in the app's backups folder as a timestamped `openausbas-conflict-*.qbs`
+  (local) or `openausbas-conflict-remote-*.qbs` (Google Drive) file, and
   downloads are validated before replacing local data.
 - **Credentials:** the OAuth client is app-owned and configured at build time
   through `assets/google_auth.json` (`web_client_id`) or
@@ -360,7 +363,7 @@ test/                   unit and widget tests
 | Google sign-in 403 / `PERMISSION_DENIED` | Enable **People API** and **Google Drive API** in the same Cloud project; add the account as a Test user or publish the consent screen. |
 | `redirect_uri_mismatch` on web | Add the exact origin (scheme, host, port) to Authorised JavaScript origins and the same URL with `/` to Authorised redirect URIs. |
 | Sync asks to reconnect weekly | The OAuth consent screen is in Testing mode; add the account as a Test user or publish the app. |
-| A conflict backup appeared | Both local and remote changed between syncs; nothing is lost. Open the timestamped `openausbas-conflict-*.qbs` in Backups and import the version you want. |
+| A conflict backup appeared | Both local and remote changed between syncs; nothing is lost. Pick a copy in the **Sync conflict** dialog, then find the other copy as timestamped `openausbas-conflict-*.qbs` or `openausbas-conflict-remote-*.qbs` in Backups. |
 | Phone and desktop don't share data | Both must use the same Google account (and normally the same OAuth project/client). Check the connected email in each app. |
 | Phone app and web app have different books | Android and the browser keep separate local databases. Move a `.qbs` file between them or connect both to Google Drive sync. |
 
@@ -369,7 +372,7 @@ More detail: [`docs/WEB.md`](docs/WEB.md), [`docs/HOSTING.md`](docs/HOSTING.md),
 
 ## Version
 
-Current version: **0.5.0+5**. See [`CHANGELOG.md`](CHANGELOG.md) for the release
+Current version: **0.5.1+6**. See [`CHANGELOG.md`](CHANGELOG.md) for the release
 history.
 
 ## Contributing and license

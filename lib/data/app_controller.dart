@@ -48,6 +48,7 @@ class AppController extends ChangeNotifier {
   bool _cloudBusy = false;
   String? _cloudEmail;
   String? _cloudError;
+  SyncConflict? _pendingCloudConflict;
   bool _disposed = false;
 
   List<Map<String, Object?>> _income = [];
@@ -117,6 +118,10 @@ class AppController extends ChangeNotifier {
   String? get cloudEmail => _cloudEmail;
   String? get cloudError => _cloudError;
   String? get cloudLastSyncAt => config.cloudLastSyncAt;
+
+  /// Details of a sync conflict awaiting the user's choice, if any.
+  SyncConflict? get pendingCloudConflict => _pendingCloudConflict;
+  bool get hasPendingCloudConflict => _pendingCloudConflict != null;
 
   bool get googleSignInConfigured => _googleAuthConfig?.isConfigured ?? false;
 
@@ -195,6 +200,7 @@ class AppController extends ChangeNotifier {
     _cloudAuth = null;
     _cloudEmail = null;
     _cloudError = null;
+    _pendingCloudConflict = null;
     config.cloudConnected = false;
     // Forget the sync markers too, so reconnecting (possibly to a different
     // Google account) starts from the safe first-connect comparison instead of
@@ -206,8 +212,43 @@ class AppController extends ChangeNotifier {
     if (!_disposed) notifyListeners();
   }
 
+  CloudSyncEngine _createCloudEngine(
+    GoogleDriveAuth auth,
+    String localPath,
+    void Function() onClosedForReplace,
+  ) {
+    final drive = GoogleDriveClient(tokenProvider: auth.accessToken);
+    return CloudSyncEngine(
+      fs: paths.fs,
+      drive: drive,
+      localPath: localPath,
+      backupsDir: paths.backupsDir,
+      tempDir: paths.tempDir,
+      uploadSnapshot: _cloudSnapshotBytes,
+      beforeReplace: () async {
+        final db = _db;
+        if (db != null) {
+          try {
+            final active = _activePath;
+            if (active != null && paths.fs.exists(active)) {
+              db.backup();
+            }
+          } catch (_) {
+            // A safety backup is best-effort before replacing the file.
+          }
+          db.close();
+          _db = null;
+        }
+        onClosedForReplace();
+      },
+    );
+  }
+
   Future<void> syncCloudNow() async {
     if (_disposed || _cloudBusy) return;
+    // While a conflict is waiting for the user's choice, don't re-run sync
+    // behind the open dialog. Dismissing clears it so the next sync asks again.
+    if (_pendingCloudConflict != null) return;
     _cloudBusy = true;
     _cloudError = null;
     notifyListeners();
@@ -218,36 +259,20 @@ class AppController extends ChangeNotifier {
         throw const CloudSyncException('Google Drive is not connected');
       }
       final localPath = _activePath ?? paths.defaultQbsPath;
-      final drive = GoogleDriveClient(tokenProvider: auth.accessToken);
-      final engine = CloudSyncEngine(
-        fs: paths.fs,
-        drive: drive,
-        localPath: localPath,
-        backupsDir: paths.backupsDir,
-        tempDir: paths.tempDir,
-        uploadSnapshot: _cloudSnapshotBytes,
-        beforeReplace: () async {
-          final db = _db;
-          if (db != null) {
-            try {
-              final active = _activePath;
-              if (active != null && paths.fs.exists(active)) {
-                db.backup();
-              }
-            } catch (_) {
-              // A safety backup is best-effort before replacing the file.
-            }
-            db.close();
-            _db = null;
-          }
-          closedForPull = true;
-        },
-      );
+      final engine = _createCloudEngine(auth, localPath, () {
+        closedForPull = true;
+      });
       final result = await engine.sync(
         remoteTime: config.cloudLastRemoteTime,
         localHash: config.cloudLastLocalHash,
       );
       if (_disposed) return;
+      if (result.conflictPending) {
+        // Leave local files, remote files and sync markers untouched.
+        _pendingCloudConflict = result.conflict;
+        _cloudError = null;
+        return;
+      }
       if (result.pulled) {
         if (_db != null) {
           _db!.close();
@@ -277,6 +302,75 @@ class AppController extends ChangeNotifier {
       _cloudBusy = false;
       if (!_disposed) notifyListeners();
     }
+  }
+
+  /// Applies the user's choice for a pending sync conflict.
+  ///
+  /// [useLocalDevice] true keeps and uploads this device's books; false keeps
+  /// and downloads the Google Drive copy. Either way the losing copy is saved
+  /// in backups/ first and sync markers are updated only on success.
+  Future<void> resolveCloudConflict(bool useLocalDevice) async {
+    final pending = _pendingCloudConflict;
+    if (_disposed || _cloudBusy || pending == null) return;
+    _cloudBusy = true;
+    _cloudError = null;
+    notifyListeners();
+    var closedForPull = false;
+    try {
+      final auth = await _ensureCloudAuth();
+      if (auth == null) {
+        throw const CloudSyncException('Google Drive is not connected');
+      }
+      final localPath = _activePath ?? paths.defaultQbsPath;
+      final engine = _createCloudEngine(auth, localPath, () {
+        closedForPull = true;
+      });
+      final result = await engine.resolve(
+        choice: useLocalDevice ? 'local' : 'remote',
+      );
+      if (_disposed) return;
+      if (result.pulled) {
+        if (_db != null) {
+          _db!.close();
+          _db = null;
+        }
+        _open(localPath);
+        _lastError = null;
+      } else if (closedForPull && _db == null) {
+        _open(localPath);
+      }
+      config.cloudLastRemoteTime = result.state.remoteTime;
+      config.cloudLastLocalHash = result.state.localHash;
+      config.cloudLastSyncAt =
+          result.state.lastSyncAt ?? DateTime.now().toIso8601String();
+      _pendingCloudConflict = null;
+      _cloudError = null;
+      await config.save(paths);
+    } catch (error) {
+      _cloudError = _friendlyCloudError(error);
+      if (closedForPull && _db == null && !_disposed) {
+        try {
+          final localPath = _activePath ?? paths.defaultQbsPath;
+          if (paths.fs.exists(localPath)) _open(localPath);
+        } catch (_) {
+          // Keep the readable cloud error; the local file remains intact.
+        }
+      }
+    } finally {
+      _cloudBusy = false;
+      if (!_disposed) notifyListeners();
+    }
+  }
+
+  /// Hides the conflict prompt without changing either copy or sync markers.
+  /// The next sync will detect the same conflict and ask again.
+  void dismissCloudConflict() {
+    if (_pendingCloudConflict == null) return;
+    _pendingCloudConflict = null;
+    _cloudError = null;
+    _cloudSyncTimer?.cancel();
+    _cloudSyncTimer = null;
+    if (!_disposed) notifyListeners();
   }
 
   void setCloudAutoSync(bool enabled) {

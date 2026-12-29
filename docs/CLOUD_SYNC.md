@@ -44,9 +44,12 @@ Once connected:
 - **Auto sync switch** — turn automatic pulls/pushes on or off.
 - **Disconnect** — removes the stored token on this device and stops all sync;
   your local books are untouched.
-- **Conflicts** — if both sides changed since the last sync, both are kept: the
-  losing side is saved as a timestamped conflict backup in the app's backups
-  folder.
+- **Conflicts** — if both sides changed since the last sync (or a first
+  connection already has books on both sides), a **Sync conflict** dialog shows
+  the local and Google Drive last-modified details and asks **Use this device**
+  or **Use Google Drive**. The copy not kept is saved first as a timestamped
+  conflict backup in the app's backups folder. **Not now** makes no changes and
+  the next sync asks again.
 - **Shared file** — all connected devices using the same Google account share
   `openausbas-sync.qbs` in Drive's hidden `appDataFolder`.
 - **Local by default** — the app and your books stay local/offline unless you
@@ -207,16 +210,24 @@ the old Client ID field has been removed from Settings.
   no-op.
 - **Conflicts:** if both the local file and the remote file changed since the
   last sync (or on a first connection that already has files on both sides),
-  the app keeps data from both sides:
-  - It saves a timestamped copy of the local file in the app's backups folder
-    (e.g. `openausbas-conflict-YYYYmmdd-HHMMSS.qbs`).
-  - It compares the remote modified time with the local file time and keeps
-    the newer side as the active file; the other side is kept as a backup
-    (`openausbas-remote-conflict-...qbs` when the remote copy loses).
-  - Before any download replaces the local file, another timestamped backup of
-    the existing local file is made. Downloads are validated as SQLite `.qbs`
-    files and written atomically, so a bad remote file never replaces your
-    local books.
+  sync returns a pending conflict without touching local files, remote files
+  or sync state, and the app opens a **Sync conflict** dialog:
+  - The dialog explains that both copies changed and shows each side's
+    last-modified time and size when available. It offers **Use this device**
+    (upload local), **Use Google Drive** (download remote), and **Not now**.
+  - **Use this device** first downloads the current Google Drive copy and saves
+    it in the app's backups folder as
+    `openausbas-conflict-remote-YYYYmmdd-HHMMSS.qbs`, then uploads a consistent
+    SQLite snapshot of local books.
+  - **Use Google Drive** first saves the local copy in the backups folder as
+    `openausbas-conflict-YYYYmmdd-HHMMSS.qbs`, then downloads, validates and
+    atomically replaces the local file, closing and reopening the database so
+    the UI reloads the chosen copy. A bad remote file never replaces local
+    books.
+  - **Not now** closes the dialog without changing either copy or the sync
+    markers; the next sync detects the same conflict and asks again.
+  - Auto-sync after edits checks whether the Drive copy also changed since the
+    last sync and prompts instead of overwriting it.
 - **State:** each device remembers the last remote modified time and a SHA-256
   hash of its local file (`config.json` fields on mobile, `sync_state.json` in
   the desktop config folder) so it can tell which side changed.
@@ -266,7 +277,7 @@ the old Client ID field has been removed from Settings.
 | Sync works for a week, then asks to reconnect | Refresh token expired because the OAuth app stayed in **Testing** | Sign in again, or (publisher) set the consent screen publishing status to **Production**. |
 | `403` / "Google Drive API has not been used in project..." | Drive API not enabled, or wrong project selected | Publisher: enable **Google Drive API** in the same Cloud project that owns the OAuth client. |
 | Nothing uploaded after edits | Not connected, Auto sync off, or no network | Open **Settings → Cloud backup**, check the status, turn on **Auto sync**, press **Sync now**. |
-| A conflict backup appeared | Local and remote both changed between syncs | Nothing is lost: the losing side is saved as `openausbas-conflict-*.qbs` (or `openausbas-remote-conflict-*.qbs`) in the backups folder. Open the one you want and import it, or copy the needed entries across. |
+| A conflict backup appeared | Local and remote both changed between syncs | Nothing is lost: choose the copy to keep in the **Sync conflict** dialog. The copy not kept is saved as `openausbas-conflict-*.qbs` (local) or `openausbas-conflict-remote-*.qbs` (Google Drive) in the backups folder; open it in Backups if you need entries from it. |
 | Phone and desktop do not share the same file | Different Google accounts, or devices built with different OAuth clients | Both devices must connect with the same Google account (and normally the same OAuth client/project). Check the connected email shown in each app. |
 | "File is not a valid .qbs" / remote refused | Remote file corrupt or not an OpenAusBAS database | The app keeps your local file and does not replace it. Restore/keep a good local `.qbs` backup; if the remote copy stays unreadable, remove the hidden `openausbas-sync.qbs` from your Drive's `appDataFolder` and press **Sync now** to upload your local copy again. |
 | Web/PWA sign-in popup blocked or origin not trusted | Browser blocks third-party/popup sign-in, or the PWA is on plain HTTP | Use the HTTPS address (`tools/serve.py`), trust the local CA on the device, and allow popups for that origin. |

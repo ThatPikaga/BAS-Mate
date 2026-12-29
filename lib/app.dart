@@ -5,6 +5,7 @@ import 'ui/setup/onboarding.dart';
 import 'ui/shell.dart';
 import 'ui/theme/app_theme.dart';
 import 'ui/widgets/app_update_watcher.dart';
+import 'ui/widgets/cloud_conflict_prompt.dart';
 
 class BasMateApp extends StatelessWidget {
   final AppController controller;
@@ -22,10 +23,13 @@ class BasMateApp extends StatelessWidget {
           theme: basTheme(Brightness.light),
           darkTheme: basTheme(Brightness.dark),
           themeMode: controller.themeMode,
-          home: AppUpdateWatcher(
-            child: controller.hasWorksheet
-                ? AppShell(controller: controller)
-                : OnboardingScreen(controller: controller),
+          home: CloudConflictPrompt(
+            controller: controller,
+            child: AppUpdateWatcher(
+              child: controller.hasWorksheet
+                  ? AppShell(controller: controller)
+                  : OnboardingScreen(controller: controller),
+            ),
           ),
         );
       },

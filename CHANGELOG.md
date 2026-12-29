@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.5.1
+
+### Added
+
+- **Explicit cloud sync conflict chooser**: when both this device and Google
+  Drive changed since the last sync (including a first connection with data on
+  both sides), OpenAusBAS now asks which copy to keep instead of silently
+  choosing by timestamp. The **Sync conflict** dialog shows local and Google
+  Drive last-modified times and sizes, with **Use this device**, **Use Google
+  Drive** and **Not now** choices.
+- The copy that is not kept is always saved to `backups/` first with a
+  timestamped conflict filename; **Use Google Drive** validates the download
+  before replacing the open local ledger and reloads the UI safely.
+- `CloudSyncEngine` now returns a non-mutating pending conflict result and
+  exposes `resolve(choice: 'local' | 'remote')`; widget and engine tests cover
+  the dialog, both choices, backups, validation and unchanged sync state.
+- Version bumped to 0.5.1+6.
+
+### Changed
+
+- **Not now** leaves both copies and the last-sync markers untouched; the next
+  sync asks again. Auto-sync after edits now prompts on a conflict instead of
+  overwriting the Drive copy.
+
+
 ## 0.5.0
 
 ### Added
