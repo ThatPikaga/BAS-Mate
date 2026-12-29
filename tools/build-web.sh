@@ -21,6 +21,8 @@
 #                         optional OAuth web client ID baked in as a
 #                         --dart-define; when unset the app reads
 #                         assets/google_auth.json (or reports not configured).
+#   BASE_HREF             optional --base-href for sub-path hosting, e.g.
+#                         BASE_HREF=/OpenAusBAS.mobile/ for GitHub Pages.
 
 set -euo pipefail
 
@@ -61,15 +63,16 @@ if [ -n "${GOOGLE_OAUTH_CLIENT_ID:-}" ]; then
   DEFINES+=(--dart-define=GOOGLE_OAUTH_CLIENT_ID="$GOOGLE_OAUTH_CLIENT_ID")
 fi
 
+BUILD_ARGS=(--release --pwa-strategy=none --no-web-resources-cdn "${DEFINES[@]}")
+if [ -n "${BASE_HREF:-}" ]; then
+  BUILD_ARGS+=(--base-href "$BASE_HREF")
+fi
+
 say "Building OpenAusBAS for the web (release)..."
-say "  $FLUTTER build web --release --pwa-strategy=none --no-web-resources-cdn ${DEFINES[*]}"
+say "  $FLUTTER build web ${BUILD_ARGS[*]}"
 say ""
 
-"$FLUTTER" build web \
-  --release \
-  --pwa-strategy=none \
-  --no-web-resources-cdn \
-  "${DEFINES[@]}"
+"$FLUTTER" build web "${BUILD_ARGS[@]}"
 
 # --- verify -----------------------------------------------------------------
 
