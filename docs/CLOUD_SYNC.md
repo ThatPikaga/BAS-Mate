@@ -13,7 +13,8 @@ server in the middle.
 
 The sync protocol is shared:
 
-- **Scope:** `https://www.googleapis.com/auth/drive.appdata`
+- **Scopes:** `https://www.googleapis.com/auth/drive.appdata`,
+  `https://www.googleapis.com/auth/userinfo.email`, `openid`
 - **Remote file:** a single hidden Drive file named `openausbas-sync.qbs`
   (`application/octet-stream`) in Drive's private `appDataFolder` containing
   the raw SQLite `.qbs` bytes.
@@ -75,12 +76,16 @@ setup for whoever builds and distributes OpenAusBAS (or the desktop companion).
    create (or select) a project for OpenAusBAS, e.g. `OpenAusBAS Sync`. No
    billing account is needed for personal Google Drive API use.
 2. Open **APIs & Services → Library**, search for **Google Drive API**, open it
-   and click **Enable**.
+   and click **Enable**. Also enable the **People API** (your Google account →
+   `people.googleapis.com`) — mobile Google Sign-In uses it to read the signed-in
+   account's profile and email, and without it sign-in fails with a 403
+   `PERMISSION_DENIED` / `SERVICE_DISABLED` error.
 3. Open **APIs & Services → OAuth consent screen** (in newer consoles under
    **Google Auth Platform**). Choose **External** (or **Internal** for a
    Workspace-only app), fill in the app name `OpenAusBAS` and contact emails,
-   and add the scope `https://www.googleapis.com/auth/drive.appdata`
-   (**Google Drive application data** / `drive.appdata`).
+   and add the scopes `https://www.googleapis.com/auth/drive.appdata`
+   (**Google Drive application data** / `drive.appdata`),
+   `https://www.googleapis.com/auth/userinfo.email` and `openid`.
 4. While the consent screen is in **Testing**, add your Google account(s) as
    **Test users**. Note that Google may expire refresh tokens for apps left in
    Testing after about 7 days — if users get signed out weekly, **Publish app**

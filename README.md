@@ -23,11 +23,19 @@
 
 ## Install
 
-**Web app (Android and iOS, no store)** — download the release zip, unzip it,
-and serve the folder:
+**Web app (Android and iOS, no store)** — open the hosted PWA:
+
+**https://thatpikaga.github.io/OpenAusBAS.mobile/**
+
+On Android/Chrome use the menu → **Install app**; on iOS/Safari use
+**Share → Add to Home Screen**. The hosted copy updates automatically on each
+push to `master`, and the app prompts when a newer build is available.
+
+Prefer to host it yourself? Download the release zip, unzip it, and serve the
+folder:
 
 ```bash
-unzip OpenAusBAS-0.3.0-web.zip -d openausbas
+unzip OpenAusBAS-0.4.0-web.zip -d openausbas
 cd openausbas
 python3 -m http.server 8080      # then open http://localhost:8080
 ```
@@ -455,9 +463,17 @@ APK is the one for modern phones.
 
 ### Hosting
 
-`build/web` is a plain static folder — upload it as-is to Cloudflare Pages,
-Netlify, Vercel or any web server. All paths are relative, so a sub-path
-deployment works.
+The public copy is deployed to **GitHub Pages** automatically by
+`.github/workflows/pages.yml` on every push to `master`:
+
+**https://thatpikaga.github.io/OpenAusBAS.mobile/**
+
+The workflow builds with `BASE_HREF=/OpenAusBAS.mobile/`, publishes
+`build/web`, and writes `version.json` (from `pubspec.yaml`) so running
+installs can detect newer builds. You can also upload `build/web` as-is to
+Cloudflare Pages, Netlify, Vercel or any web server; all paths are relative, so
+a sub-path deployment works (pass `BASE_HREF=/your/path/` to
+`tools/build-web.sh`).
 
 For a temporary link to share an install window, `cloudflared tunnel --url
 http://127.0.0.1:8080` gives a publicly trusted certificate, which iOS and

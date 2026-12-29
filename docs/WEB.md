@@ -1,8 +1,10 @@
 # OpenAusBAS on the web (PWA) - a plain-English guide
 
 This guide is for running OpenAusBAS as a **web app**: the same bookkeeping app you
-have on your phone, opened in a browser, hosted by a computer you own, and
-installed to the phone's home screen so it looks and behaves like an app.
+have on your phone, opened in a browser and installed to the phone's home screen
+so it looks and behaves like an app. A hosted copy is available at
+**https://thatpikaga.github.io/OpenAusBAS.mobile/**; the rest of this guide also
+covers hosting it yourself on a computer you own.
 
 It assumes no technical background beyond "open a terminal and type a command".
 If you have someone who helps with your computer, `docs/HOSTING.md` is the
@@ -16,10 +18,10 @@ shorter, more technical companion to this page.
 
 - The same OpenAusBAS: worksheets, GST, PAYG withholding, BAS summaries, reports,
   the calculator, categories, records and exports.
-- An app you **host yourself**. One computer on your home network hands the app
-  to your phone. Nothing is uploaded anywhere unless you choose to connect the
-  optional Google Drive sync with **Sign in with Google** (see
-  [CLOUD_SYNC.md](CLOUD_SYNC.md)).
+- Available at the hosted GitHub Pages address above, or **hosted yourself**:
+  one computer on your home network hands the app to your phone. Nothing is
+  uploaded anywhere unless you choose to connect the optional Google Drive sync
+  with **Sign in with Google** (see [CLOUD_SYNC.md](CLOUD_SYNC.md)).
 - An app that **keeps working offline** after the first successful visit, which
   is why it can be installed to the home screen and opened with no network.
 
@@ -45,7 +47,8 @@ Two consequences worth knowing:
 
 **What it is not**
 
-- It is not hosted by us. There is no OpenAusBAS server on the internet.
+- There is no OpenAusBAS server or account: the hosted copy is static files on
+  GitHub Pages, and self-hosted copies run only on your own machine.
 - It does not sync by default. Optional Google Drive sync between OpenAusBAS
   and OpenAusBAS-Desktop is available when you tap **Sign in with Google**; see
   [CLOUD_SYNC.md](CLOUD_SYNC.md).
