@@ -27,21 +27,8 @@ class SettingsScreen extends StatefulWidget {
 class _SettingsScreenState extends State<SettingsScreen> {
   bool _checkingRules = false;
   String? _rulesMessage;
-  late final TextEditingController _clientId;
 
   AppController get controller => widget.controller;
-
-  @override
-  void initState() {
-    super.initState();
-    _clientId = TextEditingController(text: controller.googleClientId);
-  }
-
-  @override
-  void dispose() {
-    _clientId.dispose();
-    super.dispose();
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -880,25 +867,30 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
             ],
           ),
+          const SizedBox(height: 10),
+          Text(
+            'Tap Sign in with Google, pick your Google account and allow Drive '
+            'app-data access. Your .qbs file syncs through your own Google Drive '
+            '— no OpenAusBAS server or account.',
+            style: context.text.bodySmall!.copyWith(
+              fontSize: 10.8,
+              height: 1.35,
+            ),
+          ),
+          if (!controller.googleSignInConfigured) ...[
+            const SizedBox(height: 6),
+            Text(
+              'Google Sign-In is not configured in this build.',
+              style: context.text.bodySmall!.copyWith(
+                fontSize: 10.8,
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+          ],
           if (busy) ...[
             const SizedBox(height: 12),
             const LinearProgressIndicator(minHeight: 3),
           ],
-          const SizedBox(height: 14),
-          TextField(
-            key: const Key('google-client-id'),
-            controller: _clientId,
-            autocorrect: false,
-            enableSuggestions: false,
-            decoration: const InputDecoration(
-              labelText: 'Google OAuth Client ID',
-              hintText: '1234567890-abc.apps.googleusercontent.com',
-              helperText: 'Create an OAuth client in Google Cloud Console, enable the Google Drive API and use the drive.appdata scope. Paste the client ID here.',
-              helperMaxLines: 4,
-            ),
-            onChanged: controller.setGoogleClientId,
-            onSubmitted: controller.setGoogleClientId,
-          ),
           if (error != null) ...[
             const SizedBox(height: 10),
             Container(
@@ -921,8 +913,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
             FilledButton.icon(
               key: const Key('cloud-connect'),
               onPressed: busy ? null : _connectCloud,
-              icon: const Icon(Icons.cloud_outlined, size: 19),
-              label: const Text('Connect Google Drive'),
+              icon: const Icon(Icons.login, size: 19),
+              label: const Text('Sign in with Google'),
             ),
           ] else ...[
             SwitchListTile.adaptive(
@@ -963,32 +955,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Future<void> _connectCloud() async {
-    final id = _clientId.text.trim();
-    if (id.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Enter your Google OAuth Client ID first'),
-        ),
-      );
-      return;
-    }
-    try {
-      await controller.connectCloud(clientId: id);
-    } catch (error) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(error.toString()),
-          backgroundColor: context.scheme.error,
-        ),
-      );
-      return;
-    }
+    await controller.connectCloud();
     if (!mounted) return;
     final error = controller.cloudError;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(error ?? 'Connected to Google Drive'),
+        content: Text(error ?? 'Signed in with Google'),
         backgroundColor: error != null ? context.scheme.error : null,
       ),
     );

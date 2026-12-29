@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Google Drive cloud backup now uses a single-click **Sign in with Google**
+  flow. The Client ID field was removed from Settings; OAuth credentials are
+  app-owned and configured at build time via the bundled
+  `assets/google_auth.json` asset or `--dart-define=GOOGLE_OAUTH_CLIENT_ID=...`.
+  Legacy stored client IDs still work silently as a fallback.
+
 ## 0.2.0
 
 ### Added

@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/services.dart' show AssetBundle, rootBundle;
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:http/http.dart' as http;
 
@@ -15,6 +16,78 @@ const String syncFileName = 'openausbas-sync.qbs';
 const String defaultGoogleClientId = String.fromEnvironment(
   'GOOGLE_OAUTH_CLIENT_ID',
 );
+const String googleAuthAssetPath = 'assets/google_auth.json';
+
+/// App-owned Google OAuth client configuration.
+///
+/// Resolution order: compile-time `GOOGLE_OAUTH_CLIENT_ID`, the bundled
+/// `assets/google_auth.json` (`web_client_id`, then `client_id`), and finally
+/// a legacy [AppConfig.googleClientId] value for existing installs.
+class GoogleAuthConfig {
+  final String clientId;
+
+  const GoogleAuthConfig({required this.clientId});
+
+  bool get isConfigured => clientId.trim().isNotEmpty;
+
+  factory GoogleAuthConfig.fromJsonString(
+    String json, {
+    String legacyClientId = '',
+  }) {
+    return _resolve(
+      assetClientId: _clientIdFromJsonString(json),
+      legacyClientId: legacyClientId,
+    );
+  }
+
+  static Future<GoogleAuthConfig> load({
+    AssetBundle? bundle,
+    String legacyClientId = '',
+  }) async {
+    String assetClientId = '';
+    try {
+      final text = await (bundle ?? rootBundle).loadString(
+        googleAuthAssetPath,
+      );
+      assetClientId = _clientIdFromJsonString(text);
+    } catch (_) {
+      // Missing or unreadable asset simply means no baked-in config.
+    }
+    return _resolve(
+      assetClientId: assetClientId,
+      legacyClientId: legacyClientId,
+    );
+  }
+
+  static String _clientIdFromJsonString(String json) {
+    try {
+      final decoded = jsonDecode(json);
+      if (decoded is Map) {
+        final web = (decoded['web_client_id'] ?? '').toString().trim();
+        if (web.isNotEmpty) return web;
+        return (decoded['client_id'] ?? '').toString().trim();
+      }
+    } catch (_) {
+      // Malformed JSON is treated as unconfigured.
+    }
+    return '';
+  }
+
+  static GoogleAuthConfig _resolve({
+    required String assetClientId,
+    required String legacyClientId,
+  }) {
+    final fromEnvironment = defaultGoogleClientId.trim();
+    if (fromEnvironment.isNotEmpty) {
+      return GoogleAuthConfig(clientId: fromEnvironment);
+    }
+    final fromAsset = assetClientId.trim();
+    if (fromAsset.isNotEmpty) {
+      return GoogleAuthConfig(clientId: fromAsset);
+    }
+    return GoogleAuthConfig(clientId: legacyClientId.trim());
+  }
+}
 
 /// A readable failure from cloud sync or Google authentication.
 class CloudSyncException implements Exception {
@@ -424,7 +497,9 @@ class GoogleDriveAuth {
   Future<CloudAuthSession> connect(String clientId) async {
     final trimmed = clientId.trim();
     if (trimmed.isEmpty) {
-      throw const CloudSyncException('Enter a Google OAuth client ID');
+      throw const CloudSyncException(
+        'Sign in with Google is not configured in this build.',
+      );
     }
     final signIn = _configure(trimmed);
     _signIn = signIn;

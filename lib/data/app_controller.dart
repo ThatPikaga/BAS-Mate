@@ -43,6 +43,8 @@ class AppController extends ChangeNotifier {
   final SoundService _soundService = SoundService();
   Timer? _cloudSyncTimer;
   GoogleDriveAuth? _cloudAuth;
+  final GoogleAuthConfig? _googleAuthOverride;
+  GoogleAuthConfig? _googleAuthConfig;
   bool _cloudBusy = false;
   String? _cloudEmail;
   String? _cloudError;
@@ -58,7 +60,10 @@ class AppController extends ChangeNotifier {
   List<String> _warnings = [];
   bas.AnnualCheck? _annualCheck;
 
-  AppController(this.paths) : _rulesRepository = RulesRepository(paths);
+  AppController(this.paths, {GoogleAuthConfig? googleAuthConfig})
+      : _rulesRepository = RulesRepository(paths),
+        _googleAuthOverride = googleAuthConfig,
+        _googleAuthConfig = googleAuthConfig;
 
   // ---- read-only state -------------------------------------------------
   QbsDatabase? get database => _db;
@@ -107,14 +112,32 @@ class AppController extends ChangeNotifier {
   String? get cloudError => _cloudError;
   String? get cloudLastSyncAt => config.cloudLastSyncAt;
 
-  String get googleClientId => config.googleClientId.isNotEmpty
-      ? config.googleClientId
-      : defaultGoogleClientId;
+  bool get googleSignInConfigured => _googleAuthConfig?.isConfigured ?? false;
 
-  Future<void> connectCloud({required String clientId}) async {
-    final trimmed = clientId.trim();
-    if (trimmed.isEmpty) {
-      _cloudError = 'Enter a Google OAuth client ID';
+  /// Retained for compatibility; the UI no longer asks the user for this.
+  String get googleClientId =>
+      _googleAuthConfig?.clientId ??
+      (config.googleClientId.isNotEmpty
+          ? config.googleClientId
+          : defaultGoogleClientId);
+
+  Future<GoogleAuthConfig> _resolveGoogleAuthConfig() async {
+    final override = _googleAuthOverride;
+    if (override != null) {
+      _googleAuthConfig = override;
+      return override;
+    }
+    final resolved = await GoogleAuthConfig.load(
+      legacyClientId: config.googleClientId,
+    );
+    _googleAuthConfig = resolved;
+    return resolved;
+  }
+
+  Future<void> connectCloud() async {
+    final authConfig = await _resolveGoogleAuthConfig();
+    if (!authConfig.isConfigured) {
+      _cloudError = 'Sign in with Google is not configured in this build.';
       config.cloudConnected = false;
       await config.save(paths);
       if (!_disposed) notifyListeners();
@@ -122,13 +145,12 @@ class AppController extends ChangeNotifier {
     }
     _cloudBusy = true;
     _cloudError = null;
-    config.googleClientId = trimmed;
     notifyListeners();
     var connected = false;
     try {
       await config.save(paths);
       final auth = GoogleDriveAuth();
-      final session = await auth.connect(trimmed);
+      final session = await auth.connect(authConfig.clientId);
       if (session.accessToken.isEmpty) {
         throw const CloudSyncException(
             'Google sign-in did not return an access token');
@@ -263,20 +285,14 @@ class AppController extends ChangeNotifier {
     }
   }
 
-  void setGoogleClientId(String clientId) {
-    config.googleClientId = clientId.trim();
-    unawaited(config.save(paths));
-    notifyListeners();
-  }
-
   Future<GoogleDriveAuth?> _ensureCloudAuth() async {
     final existing = _cloudAuth;
     if (existing != null) return existing;
     if (!config.cloudConnected) return null;
-    final clientId = googleClientId;
-    if (clientId.isEmpty) return null;
+    final authConfig = await _resolveGoogleAuthConfig();
+    if (!authConfig.isConfigured) return null;
     final auth = GoogleDriveAuth();
-    final session = await auth.restoreSilently(clientId);
+    final session = await auth.restoreSilently(authConfig.clientId);
     if (session == null || session.accessToken.isEmpty) return null;
     _cloudAuth = auth;
     _cloudEmail = session.email ?? session.displayName;
@@ -284,11 +300,11 @@ class AppController extends ChangeNotifier {
   }
 
   Future<void> _restoreCloudSession() async {
-    final clientId = googleClientId;
-    if (clientId.isEmpty) return;
     try {
+      final authConfig = await _resolveGoogleAuthConfig();
+      if (!authConfig.isConfigured) return;
       final auth = GoogleDriveAuth();
-      final session = await auth.restoreSilently(clientId);
+      final session = await auth.restoreSilently(authConfig.clientId);
       if (_disposed || session == null || session.accessToken.isEmpty) return;
       _cloudAuth = auth;
       _cloudEmail = session.email ?? session.displayName;
@@ -594,6 +610,8 @@ class AppController extends ChangeNotifier {
   // ---- startup ---------------------------------------------------------
   Future<void> init() async {
     config = await AppConfig.load(paths);
+    _googleAuthConfig = _googleAuthOverride ??
+        await GoogleAuthConfig.load(legacyClientId: config.googleClientId);
     rules = await _rulesRepository.load();
 
     final files = paths.dataFiles();

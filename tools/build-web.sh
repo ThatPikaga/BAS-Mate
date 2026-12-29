@@ -17,6 +17,10 @@
 #   --dart-define=BAS_MATE_WEB=true
 #                         lets the Dart side know it is running as a web build
 #                         (storage, share and file-picker paths differ there).
+#   GOOGLE_OAUTH_CLIENT_ID
+#                         optional OAuth web client ID baked in as a
+#                         --dart-define; when unset the app reads
+#                         assets/google_auth.json (or reports not configured).
 
 set -euo pipefail
 
@@ -52,15 +56,20 @@ fi
 
 # --- build ------------------------------------------------------------------
 
+DEFINES=(--dart-define=BAS_MATE_WEB=true)
+if [ -n "${GOOGLE_OAUTH_CLIENT_ID:-}" ]; then
+  DEFINES+=(--dart-define=GOOGLE_OAUTH_CLIENT_ID="$GOOGLE_OAUTH_CLIENT_ID")
+fi
+
 say "Building OpenAusBAS for the web (release)..."
-say "  $FLUTTER build web --release --pwa-strategy=none --no-web-resources-cdn --dart-define=BAS_MATE_WEB=true"
+say "  $FLUTTER build web --release --pwa-strategy=none --no-web-resources-cdn ${DEFINES[*]}"
 say ""
 
 "$FLUTTER" build web \
   --release \
   --pwa-strategy=none \
   --no-web-resources-cdn \
-  --dart-define=BAS_MATE_WEB=true
+  "${DEFINES[@]}"
 
 # --- verify -----------------------------------------------------------------
 

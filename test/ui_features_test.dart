@@ -173,7 +173,7 @@ void main() {
     expect(inSheets('No categories match'), findsOneWidget);
   });
 
-  testWidgets('settings shows Cloud backup and Connect controls', (
+  testWidgets('settings shows Cloud backup and Sign in with Google', (
     tester,
   ) async {
     await pumpApp(tester, const Size(430, 900));
@@ -183,7 +183,14 @@ void main() {
     expect(find.textContaining('Optional Google Drive sync'), findsOneWidget);
     await scrollTo(tester, find.byKey(const Key('cloud-connect')));
     expect(find.text('Not connected'), findsOneWidget);
-    expect(find.text('Connect Google Drive'), findsOneWidget);
-    expect(find.byKey(const Key('google-client-id')), findsOneWidget);
+    expect(find.text('Sign in with Google'), findsOneWidget);
+    expect(find.byKey(const Key('google-client-id')), findsNothing);
+    expect(find.text('Google OAuth Client ID'), findsNothing);
+    expect(
+      find.widgetWithText(TextField, 'Google OAuth Client ID'),
+      findsNothing,
+    );
+    expect(find.textContaining('Google account'), findsOneWidget);
+    expect(find.textContaining('Google Drive'), findsWidgets);
   });
 }

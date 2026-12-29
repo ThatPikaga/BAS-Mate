@@ -35,6 +35,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/rules.json
+    - assets/google_auth.json
     - assets/branding/icon.png
     - assets/sounds/tap.wav
     - assets/sounds/success.wav

@@ -15,8 +15,8 @@
 > Australian BAS, GST and PAYG bookkeeping that stays on your device. Your books
 > live in a plain SQLite `.qbs` file you own. Local and offline by default — no
 > account, no subscription, no telemetry. The app only talks to the network when
-> you ask it to check for ATO rate updates, or when you connect your own Google
-> OAuth client for optional Google Drive backup/sync. [OpenAusBAS-Desktop](https://github.com/ThatPikaga/OpenAusBAS)
+> you ask it to check for ATO rate updates, or when you tap **Sign in with
+> Google** for optional Google Drive backup/sync. [OpenAusBAS-Desktop](https://github.com/ThatPikaga/OpenAusBAS)
 > is the companion desktop app (PySide6, dark blue & gold icon).
 
 ---
@@ -93,8 +93,8 @@ through optional Google Drive backup.
 | **Category search** | Search the category list as you type when picking a category or managing categories. |
 | **Three UI layouts** | **Classic** (the default look), **Emerald** (green & gold), and **Compact** (denser), selectable in Settings. |
 | **Subtle sound effects** | Soft tap, success and delete chimes — on by default, with a **Sound effects** toggle in Settings. |
-| **Optional Google Drive backup & sync** | Connect your own Google OAuth client to sync your `.qbs` across phone and OpenAusBAS-Desktop through a hidden file in your own Drive. Auto-pulled on open and debounced auto-upload after changes, with conflict backups. Stays local if disconnected. See [`docs/CLOUD_SYNC.md`](docs/CLOUD_SYNC.md). |
-| **Desktop companion** | **[OpenAusBAS-Desktop](https://github.com/ThatPikaga/OpenAusBAS)** (Python, PySide6, dark blue & gold icon) for Windows, macOS and Linux shares the same `.qbs` file format and sync protocol. |
+| **Optional Google Drive backup & sync** | Tap **Sign in with Google** to sync your `.qbs` across phone and OpenAusBAS-Desktop through a hidden file in your own Drive. Auto-pulled on open and debounced auto-upload after changes, with conflict backups. Stays local if disconnected. See [`docs/CLOUD_SYNC.md`](docs/CLOUD_SYNC.md). |
+| **Desktop companion** | **[OpenAusBAS-Desktop](https://github.com/ThatPikaga/OpenAusBAS)** (Python, PySide6, dark blue & gold icon) for Windows, macOS and Linux shares the same `.qbs` file format and Sign in with Google cloud sync. |
 | **You own the file** | A SQLite `.qbs` file, snapshotted automatically before the first change. One-tap backups, import and export. |
 | **Works offline** | ML Kit is bundled in the Android app; Tesseract.js is vendored into the web build. No CDN. |
 
@@ -131,9 +131,10 @@ Export a `.qbs` copy from **Settings → Data**. Browser and app storage can bot
 cleared by the browser, storage pressure, or an uninstall — so keep a copy
 somewhere real. Restore from **Settings → Backups**.
 
-There is also optional Google Drive backup/sync: connect your own Google OAuth
-client in **Settings → Cloud backup** to sync with OpenAusBAS-Desktop. It stays
-local if you leave it disconnected — see [`docs/CLOUD_SYNC.md`](docs/CLOUD_SYNC.md).
+There is also optional Google Drive backup/sync: open **Settings → Cloud
+backup**, tap **Sign in with Google** and choose your Google account to sync
+with OpenAusBAS-Desktop. It stays local if you leave it disconnected — see
+[`docs/CLOUD_SYNC.md`](docs/CLOUD_SYNC.md).
 
 </details>
 
@@ -158,7 +159,7 @@ other two layouts and cloud backup are in Settings.
   </tr>
   <tr>
     <td width="33%"><img src="docs/screenshots/settings-appearance.png" alt="Settings screen showing layout choices and sound effects toggle"><br><sub><b>Settings</b> — Classic / Emerald / Compact layouts and sound</sub></td>
-    <td width="33%"><img src="docs/screenshots/settings-cloud.png" alt="Settings screen showing optional Google Drive cloud backup controls"><br><sub><b>Cloud backup</b> — optional Google Drive sync with your own OAuth client</sub></td>
+    <td width="33%"><img src="docs/screenshots/settings-cloud.png" alt="Settings screen showing optional Google Drive cloud backup controls"><br><sub><b>Cloud backup</b> — optional Google Drive sync with Sign in with Google</sub></td>
     <td width="33%"><img src="docs/screenshots/emerald.png" alt="BAS screen using the Emerald layout"><br><sub><b>Emerald layout</b> — green &amp; gold with floating navigation</sub></td>
   </tr>
 </table>
@@ -234,11 +235,13 @@ blue-teal rounded square, shared with the OpenAusBAS-Desktop companion.
 
 ### 7. Cloud backup/sync (`docs/CLOUD_SYNC.md`)
 
-Off by default. Open **Settings → Cloud backup**, paste your own Google OAuth
-client ID, and connect. The app never ships a shared OAuth secret; each user
-supplies their own client ID (a builder can bake in a default with
-`--dart-define=GOOGLE_OAUTH_CLIENT_ID=...`). See
-[`docs/CLOUD_SYNC.md`](docs/CLOUD_SYNC.md) for the full Google Cloud setup,
+Off by default. Open **Settings → Cloud backup** and tap **Sign in with
+Google**, then choose your Google account and allow Drive app-data access.
+OpenAusBAS uses an app-owned OAuth client configured at build time (bundled
+`assets/google_auth.json` or `--dart-define=GOOGLE_OAUTH_CLIENT_ID=...`), so
+there is nothing to paste into Settings. There is no OpenAusBAS server or
+account: your `.qbs` file syncs through your own Google Drive. See
+[`docs/CLOUD_SYNC.md`](docs/CLOUD_SYNC.md) for the one-time publisher setup,
 privacy notes and troubleshooting.
 
 ---
@@ -374,7 +377,7 @@ never registers its own):
 | **Tesseract.js 6.0.1 + core 6.1.2** | OCR in the browser via WebAssembly, self-hosted |
 | **SQLite + SQLite WASM** | The `.qbs` ledger: real files on Android, WASM over IndexedDB on the web |
 | **Service Worker + Cache API** | Offline-first caching, hand-written (no Workbox) |
-| **Google Drive API (`drive.appdata`) + OAuth** | Optional per-user cloud backup/sync with OpenAusBAS-Desktop |
+| **Google Drive API (`drive.appdata`) + OAuth** | Optional cloud backup/sync with OpenAusBAS-Desktop via Sign in with Google |
 | **Flutter web + CanvasKit (bundled)** | The app in the browser, no CDN |
 | **`python3` stdlib `tools/serve.py`** | Dependency-free HTTPS/HTTP server with a local CA |
 | **`flutter_test` + CDP headless Chrome** | 218 unit/widget tests, plus real-browser and SW checks |
@@ -418,7 +421,7 @@ tools/
   test-sw.mjs           service-worker contract tests (Node)
   cdp_check.mjs         headless Chrome: load, console, errors, screenshot
 docs/                   WEB.md, HOSTING.md, CLOUD_SYNC.md, screenshots/
-                        CLOUD_SYNC.md (your own Google Drive sync setup)
+                        CLOUD_SYNC.md (Google Drive backup/sync setup)
 test/                   9 files - BAS maths, database, parser, OCR, UI
 ```
 
@@ -470,7 +473,7 @@ ephemeral, and the app keeps working offline once installed.
 | **Android (PWA)** | Chrome generates a WebAPK: own icon and splash screen. |
 | **iOS (PWA only)** | Safari → **Share → Add to Home Screen**; `apple-mobile-web-app-*` meta tags hide Safari UI and respect safe-area insets. No native iOS build. |
 | **Linux desktop** | `linux/` compiles for development; OCR reports unavailable rather than failing silently. The full desktop companion is **OpenAusBAS-Desktop** (PySide6). |
-| **Offline** | Cache-first service worker after the first visit; ledger persists in SQLite (files on Android, WASM + IndexedDB on web). Optional Google Drive sync stays off until you connect your own OAuth client. |
+| **Offline** | Cache-first service worker after the first visit; ledger persists in SQLite (files on Android, WASM + IndexedDB on web). Optional Google Drive sync stays off until you tap **Sign in with Google**. |
 | **Browsers** | Android — Chrome, Samsung Internet, Edge (install prompt supported). iOS — Safari only for installation. Desktop — Chrome, for device emulation. |
 
 ---

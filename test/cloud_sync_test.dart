@@ -1,14 +1,31 @@
+import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:bas_mate/data/app_config.dart';
+import 'package:bas_mate/data/app_controller.dart';
 import 'package:bas_mate/data/app_paths.dart';
 import 'package:bas_mate/data/platform/fs_memory.dart';
 import 'package:bas_mate/data/platform/platform_io.dart';
 import 'package:bas_mate/data/qbs_database.dart';
 import 'package:bas_mate/services/cloud_sync.dart';
 import 'package:crypto/crypto.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+class FakeAssetBundle extends CachingAssetBundle {
+  final Map<String, String> assets;
+
+  FakeAssetBundle(this.assets);
+
+  @override
+  Future<ByteData> load(String key) async {
+    final value = assets[key];
+    if (value == null) {
+      throw StateError('Missing asset: $key');
+    }
+    return ByteData.sublistView(Uint8List.fromList(utf8.encode(value)));
+  }
+}
 
 class FakeDrive implements CloudDrive {
   RemoteFile? file;
@@ -382,6 +399,135 @@ void main() {
         expect(layout.label, isNotEmpty);
         expect(layout.description, isNotEmpty);
       }
+    });
+  });
+
+  group('GoogleAuthConfig', () {
+    test('reads web_client_id and falls back to client_id', () {
+      final web = GoogleAuthConfig.fromJsonString(
+        '{"web_client_id":"web-id"}',
+      );
+      expect(web.clientId, 'web-id');
+      expect(web.isConfigured, isTrue);
+
+      final client = GoogleAuthConfig.fromJsonString(
+        '{"client_id":"client-id"}',
+      );
+      expect(client.clientId, 'client-id');
+      expect(client.isConfigured, isTrue);
+
+      final both = GoogleAuthConfig.fromJsonString(
+        '{"web_client_id":"web-id","client_id":"client-id"}',
+      );
+      expect(both.clientId, 'web-id');
+    });
+
+    test('empty or invalid JSON falls back to legacy then unconfigured', () {
+      final empty = GoogleAuthConfig.fromJsonString(
+        '{"web_client_id":""}',
+        legacyClientId: 'legacy-id',
+      );
+      expect(empty.clientId, 'legacy-id');
+      expect(empty.isConfigured, isTrue);
+
+      final invalid = GoogleAuthConfig.fromJsonString(
+        'not json',
+        legacyClientId: 'legacy-id',
+      );
+      expect(invalid.clientId, 'legacy-id');
+
+      final unconfigured = GoogleAuthConfig.fromJsonString(
+        '{"web_client_id":""}',
+      );
+      expect(unconfigured.isConfigured, isFalse);
+      expect(unconfigured.clientId, isEmpty);
+    });
+
+    test('bundled asset beats legacy fallback', () {
+      final configured = GoogleAuthConfig.fromJsonString(
+        '{"web_client_id":"asset-id"}',
+        legacyClientId: 'legacy-id',
+      );
+      expect(configured.clientId, 'asset-id');
+    });
+
+    test('exported compile-time default exists', () {
+      expect(defaultGoogleClientId, isA<String>());
+    });
+
+    test('loads from an AssetBundle', () async {
+      final bundle = FakeAssetBundle({
+        googleAuthAssetPath: '{"web_client_id":"bundled-id"}',
+      });
+      final config = await GoogleAuthConfig.load(
+        bundle: bundle,
+        legacyClientId: 'legacy-id',
+      );
+      expect(config.clientId, 'bundled-id');
+      expect(config.isConfigured, isTrue);
+    });
+
+    test('loads client_id fallback key from an AssetBundle', () async {
+      final bundle = FakeAssetBundle({
+        googleAuthAssetPath: '{"client_id":"bundled-client-id"}',
+      });
+      final config = await GoogleAuthConfig.load(bundle: bundle);
+      expect(config.clientId, 'bundled-client-id');
+    });
+
+    test('missing asset falls back to legacy', () async {
+      final config = await GoogleAuthConfig.load(
+        bundle: FakeAssetBundle({}),
+        legacyClientId: 'legacy-id',
+      );
+      expect(config.clientId, 'legacy-id');
+      expect(config.isConfigured, isTrue);
+    });
+
+    test('malformed or empty asset is unconfigured', () async {
+      final malformed = await GoogleAuthConfig.load(
+        bundle: FakeAssetBundle({googleAuthAssetPath: 'not json'}),
+      );
+      expect(malformed.isConfigured, isFalse);
+
+      final empty = await GoogleAuthConfig.load(
+        bundle: FakeAssetBundle({googleAuthAssetPath: '{"web_client_id":""}'}),
+      );
+      expect(empty.isConfigured, isFalse);
+    });
+  });
+
+  group('AppController Google sign-in', () {
+    test('connectCloud without config reports not configured', () async {
+      final fs = MemoryFs();
+      final configPaths = AppPaths(fs)..ensureDirs();
+      final controller = AppController(
+        configPaths,
+        googleAuthConfig: const GoogleAuthConfig(clientId: ''),
+      );
+      addTearDown(controller.dispose);
+
+      expect(controller.googleSignInConfigured, isFalse);
+      await controller.connectCloud();
+      expect(controller.cloudConnected, isFalse);
+      expect(controller.cloudBusy, isFalse);
+      expect(
+        controller.cloudError,
+        'Sign in with Google is not configured in this build.',
+      );
+    });
+
+    test('explicit configured override is reported configured', () {
+      final fs = MemoryFs();
+      final configPaths = AppPaths(fs)..ensureDirs();
+      final controller = AppController(
+        configPaths,
+        googleAuthConfig: const GoogleAuthConfig(clientId: 'test-id'),
+      );
+      addTearDown(controller.dispose);
+
+      expect(controller.googleSignInConfigured, isTrue);
+      expect(controller.googleClientId, 'test-id');
     });
   });
 }

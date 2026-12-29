@@ -18,7 +18,8 @@ shorter, more technical companion to this page.
   the calculator, categories, records and exports.
 - An app you **host yourself**. One computer on your home network hands the app
   to your phone. Nothing is uploaded anywhere unless you choose to connect the
-  optional Google Drive sync (see [CLOUD_SYNC.md](CLOUD_SYNC.md)).
+  optional Google Drive sync with **Sign in with Google** (see
+  [CLOUD_SYNC.md](CLOUD_SYNC.md)).
 - An app that **keeps working offline** after the first successful visit, which
   is why it can be installed to the home screen and opened with no network.
 
@@ -27,9 +28,9 @@ shorter, more technical companion to this page.
 Your books live in the **browser's private storage on the device where you use
 the app** - normally your phone. They are not on the computer that serves the
 app, not in an OpenAusBAS account, and not on any company's server. There is no
-account and no subscription. Google Drive backup/sync is opt-in: it only uses
-your own Google Drive and your own Google OAuth client, and you can leave it
-disconnected.
+account and no subscription. Google Drive backup/sync is opt-in: you tap
+**Sign in with Google** and it only uses your own Google Drive, and you can
+leave it disconnected.
 
 Two consequences worth knowing:
 
@@ -46,8 +47,8 @@ Two consequences worth knowing:
 
 - It is not hosted by us. There is no OpenAusBAS server on the internet.
 - It does not sync by default. Optional Google Drive sync between OpenAusBAS
-  and OpenAusBAS-Desktop is available when you connect your own Google OAuth
-  client; see [CLOUD_SYNC.md](CLOUD_SYNC.md).
+  and OpenAusBAS-Desktop is available when you tap **Sign in with Google**; see
+  [CLOUD_SYNC.md](CLOUD_SYNC.md).
 - It is not a replacement for the Android app's file system access. On the web,
   backups are downloaded/uploaded through the browser rather than written to a
   folder you choose.
@@ -241,8 +242,9 @@ A `.qbs` file is a complete copy. Treat it like your tax records: keep it
 somewhere safe, and keep it out of public cloud links you would not send to your
 accountant.
 
-Optional Google Drive backup/sync between OpenAusBAS and OpenAusBAS-Desktop is
-covered separately in [`docs/CLOUD_SYNC.md`](CLOUD_SYNC.md).
+Optional Google Drive backup/sync between OpenAusBAS and OpenAusBAS-Desktop
+(one tap: **Sign in with Google**) is covered separately in
+[`docs/CLOUD_SYNC.md`](CLOUD_SYNC.md).
 
 ---
 
