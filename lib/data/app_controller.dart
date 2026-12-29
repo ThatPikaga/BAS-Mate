@@ -61,9 +61,9 @@ class AppController extends ChangeNotifier {
   bas.AnnualCheck? _annualCheck;
 
   AppController(this.paths, {GoogleAuthConfig? googleAuthConfig})
-      : _rulesRepository = RulesRepository(paths),
-        _googleAuthOverride = googleAuthConfig,
-        _googleAuthConfig = googleAuthConfig;
+    : _rulesRepository = RulesRepository(paths),
+      _googleAuthOverride = googleAuthConfig,
+      _googleAuthConfig = googleAuthConfig;
 
   // ---- read-only state -------------------------------------------------
   QbsDatabase? get database => _db;
@@ -77,16 +77,24 @@ class AppController extends ChangeNotifier {
   String? get lastError => _lastError;
   AtoRules get atoRules => rules;
   ThemeMode get themeMode => switch (config.themeMode) {
-        'light' => ThemeMode.light,
-        'dark' => ThemeMode.dark,
-        _ => ThemeMode.system,
-      };
+    'light' => ThemeMode.light,
+    'dark' => ThemeMode.dark,
+    _ => ThemeMode.system,
+  };
 
   // ---- layout / sound --------------------------------------------------
   AppLayout get layout => appLayoutFromKey(config.layout);
 
   void setLayout(AppLayout layout) {
     config.layout = layout.key;
+    unawaited(config.save(paths));
+    notifyListeners();
+  }
+
+  UiStyle get uiStyle => uiStyleFromKey(config.uiStyle);
+
+  void setUiStyle(UiStyle style) {
+    config.uiStyle = style.key;
     unawaited(config.save(paths));
     notifyListeners();
   }
@@ -153,7 +161,8 @@ class AppController extends ChangeNotifier {
       final session = await auth.connect(authConfig.clientId);
       if (session.accessToken.isEmpty) {
         throw const CloudSyncException(
-            'Google sign-in did not return an access token');
+          'Google sign-in did not return an access token',
+        );
       }
       _cloudAuth = auth;
       _cloudEmail = session.email ?? session.displayName;
@@ -359,8 +368,7 @@ class AppController extends ChangeNotifier {
   List<Map<String, Object?>> get expenses => List.unmodifiable(_expenses);
   List<Map<String, Object?>> get wages => List.unmodifiable(_wages);
   List<Map<String, Object?>> get extras => List.unmodifiable(_extras);
-  List<Map<String, Object?>> get categories =>
-      List.unmodifiable(_categories);
+  List<Map<String, Object?>> get categories => List.unmodifiable(_categories);
   Map<String, double> get basValues => _basValues;
   List<String> get warnings => _warnings;
   bas.AnnualCheck? get annualCheck => _annualCheck;
@@ -474,21 +482,26 @@ class AppController extends ChangeNotifier {
       if (preset == null) {
         alternatives.add(Classification(category: name));
       } else {
-        alternatives.add(Classification(
-          category: preset.name,
-          categoryType: preset.type,
-          expenseType: preset.expenseType,
-          incomeType: preset.incomeType,
-          includesGst: preset.includesGst,
-          confidence: 0.4,
-          reason: preset.note,
-        ));
+        alternatives.add(
+          Classification(
+            category: preset.name,
+            categoryType: preset.type,
+            expenseType: preset.expenseType,
+            incomeType: preset.incomeType,
+            includesGst: preset.includesGst,
+            confidence: 0.4,
+            reason: preset.note,
+          ),
+        );
       }
     }
 
     Map<String, Object?>? duplicate;
-    if (_db != null && _worksheet != null &&
-        receipt.date != null && receipt.total != null && receipt.total! > 0) {
+    if (_db != null &&
+        _worksheet != null &&
+        receipt.date != null &&
+        receipt.total != null &&
+        receipt.total! > 0) {
       duplicate = _db!.findDuplicateExpense(
         _worksheet!,
         date: receipt.date!,
@@ -583,11 +596,10 @@ class AppController extends ChangeNotifier {
   }
 
   List<Map<String, Object?>> categoriesOf(String type) => [
-        for (final category in _categories)
-          if ((category['category_type'] ?? '').toString().toUpperCase() ==
-              type)
-            category,
-      ];
+    for (final category in _categories)
+      if ((category['category_type'] ?? '').toString().toUpperCase() == type)
+        category,
+  ];
 
   List<String> categoryNames(String type) {
     final names = <String>[];
@@ -610,7 +622,8 @@ class AppController extends ChangeNotifier {
   // ---- startup ---------------------------------------------------------
   Future<void> init() async {
     config = await AppConfig.load(paths);
-    _googleAuthConfig = _googleAuthOverride ??
+    _googleAuthConfig =
+        _googleAuthOverride ??
         await GoogleAuthConfig.load(legacyClientId: config.googleClientId);
     rules = await _rulesRepository.load();
 
@@ -662,8 +675,7 @@ class AppController extends ChangeNotifier {
       for (final candidate in _worksheets) {
         if (candidate.basName == remembered) chosen = candidate;
       }
-      chosen ??= _worksheets.reduce(
-          (a, b) => a.taxYear >= b.taxYear ? a : b);
+      chosen ??= _worksheets.reduce((a, b) => a.taxYear >= b.taxYear ? a : b);
     }
     _worksheet = chosen;
     _selectedQuarter = _defaultQuarter(chosen);
@@ -812,12 +824,14 @@ class AppController extends ChangeNotifier {
   int importQbs(Uint8List bytes, String fileName) {
     final fs = paths.fs;
     final temp = paths.tempFile(
-        'import-${DateTime.now().microsecondsSinceEpoch}.qbs');
+      'import-${DateTime.now().microsecondsSinceEpoch}.qbs',
+    );
     try {
       fs.writeBytes(temp, bytes);
       final found = QbsDatabase.inspect(fs, temp);
       final destination = paths.uniqueDataPath(
-          fileName.isEmpty ? 'Imported.qbs' : fileName);
+        fileName.isEmpty ? 'Imported.qbs' : fileName,
+      );
       fs.writeBytes(destination, bytes);
       openFile(destination);
       _scheduleCloudSync();
@@ -844,7 +858,7 @@ class AppController extends ChangeNotifier {
     final safety = joinPath(
       paths.backupsDir,
       '${_stem(active)}-before-restore-'
-          '${DateTime.now().millisecondsSinceEpoch}.qbs',
+      '${DateTime.now().millisecondsSinceEpoch}.qbs',
     );
     db.backup();
     db.close();
@@ -894,6 +908,32 @@ class AppController extends ChangeNotifier {
   }
 
   // ---- transactions ----------------------------------------------------
+  Map<String, Object?>? findDuplicateTransaction(
+    String kind,
+    Map<String, Object?> data, {
+    int? excludeId,
+  }) {
+    return _requireDb().findDuplicateTransaction(
+      _requireWorksheet(),
+      kind,
+      data,
+      excludeId: excludeId,
+    );
+  }
+
+  Map<String, Object?>? findDuplicateCategory({
+    required String name,
+    required String categoryType,
+    int? excludeRowId,
+  }) {
+    return _requireDb().findDuplicateCategory(
+      _requireWorksheet(),
+      name: name,
+      categoryType: categoryType,
+      excludeRowId: excludeRowId,
+    );
+  }
+
   String? addTransaction(String kind, Map<String, Object?> data) {
     _guard(() {
       _requireDb().addTransaction(_requireWorksheet(), kind, data);
@@ -903,11 +943,9 @@ class AppController extends ChangeNotifier {
     return _db?.lastBackupPath;
   }
 
-  void updateTransaction(
-      String kind, int rowId, Map<String, Object?> data) {
+  void updateTransaction(String kind, int rowId, Map<String, Object?> data) {
     _guard(() {
-      _requireDb()
-          .updateTransaction(_requireWorksheet(), kind, rowId, data);
+      _requireDb().updateTransaction(_requireWorksheet(), kind, rowId, data);
       _reloadData();
     });
     _scheduleCloudSync();
@@ -932,8 +970,7 @@ class AppController extends ChangeNotifier {
   int updateCategory(int rowId, Map<String, Object?> data) {
     var updated = 0;
     _guard(() {
-      updated = _requireDb()
-          .updateCategory(_requireWorksheet(), rowId, data);
+      updated = _requireDb().updateCategory(_requireWorksheet(), rowId, data);
       _reloadData();
     });
     _scheduleCloudSync();
@@ -1001,15 +1038,14 @@ class AppController extends ChangeNotifier {
     );
     _quarterNet = {
       for (final q in [1, 2, 3, 4])
-        q: bas
-            .computeBas(
-              income: _income,
-              expenses: _expenses,
-              wages: _wages,
-              extras: _extras,
-              fyEnd: ws.taxYear,
-              quarter: q,
-            )['9']!,
+        q: bas.computeBas(
+          income: _income,
+          expenses: _expenses,
+          wages: _wages,
+          extras: _extras,
+          fyEnd: ws.taxYear,
+          quarter: q,
+        )['9']!,
     };
     _annualCheck = bas.annualCheck(
       income: _income,
@@ -1027,7 +1063,8 @@ class AppController extends ChangeNotifier {
     );
     _annualCheck!.differences.forEach((key, difference) {
       warnings.add(
-          'annual vs quarters: $key differs by ${difference.toStringAsFixed(2)}');
+        'annual vs quarters: $key differs by ${difference.toStringAsFixed(2)}',
+      );
     });
     _warnings = warnings;
 
@@ -1072,11 +1109,7 @@ class AppController extends ChangeNotifier {
     final safe = fileName.replaceAll(RegExp(r'[\\/:*?"<>|]'), '-');
     final path = joinPath(paths.exportsDir, safe);
     paths.fs.writeString(path, contents);
-    return AppFile(
-      path: path,
-      size: contents.length,
-      modified: DateTime.now(),
-    );
+    return AppFile(path: path, size: contents.length, modified: DateTime.now());
   }
 
   // ---- rates / theme ---------------------------------------------------

@@ -1,6 +1,22 @@
 # Changelog
 
-## Unreleased
+## 0.3.0
+
+### Added
+
+- **Four new themes**: **Ocean** (cool blue and teal), **Sunset** (warm amber
+  and terracotta with floating navigation), **Violet** (purple and slate with a
+  gold accent) and **High Contrast** (accessible black, white and yellow with
+  strong borders). Together with Classic, Emerald and Compact there are now
+  **seven themes** in Settings → Appearance.
+- **Independent UI styles**: **Rounded** (default), **Flat**, **Sharp** and
+  **Outlined** in Settings → Appearance. Shapes, borders and elevation can be
+  changed without changing the colour theme or navigation.
+- **Duplicate confirmation**: before adding or saving income, expenses, wages
+  or categories that match an existing entry, OpenAusBAS asks for confirmation
+  and offers an **Add anyway?** choice.
+
+### Changed
 
 - Google Drive cloud backup now uses a single-click **Sign in with Google**
   flow. The Client ID field was removed from Settings; OAuth credentials are

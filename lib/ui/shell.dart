@@ -90,10 +90,18 @@ class _AppShellState extends State<AppShell> {
   }
 
   Widget _classicNav(BuildContext context, int warnCount) {
+    final layout = widget.controller.layout;
+    final style = widget.controller.uiStyle;
+    var borderWidth = layout == AppLayout.contrast ? 2.0 : 1.0;
+    if (style == UiStyle.sharp) borderWidth = 1.3;
+    if (style == UiStyle.outlined) borderWidth = 1.8;
     return Container(
       decoration: BoxDecoration(
         border: Border(
-          top: BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
+          top: BorderSide(
+            color: Theme.of(context).colorScheme.outlineVariant,
+            width: borderWidth,
+          ),
         ),
       ),
       child: NavigationBar(
@@ -126,21 +134,42 @@ class _AppShellState extends State<AppShell> {
 
   Widget _emeraldNav(BuildContext context, int warnCount) {
     final scheme = Theme.of(context).colorScheme;
+    final style = widget.controller.uiStyle;
+    final radius = switch (style) {
+      UiStyle.rounded => 26.0,
+      UiStyle.flat => 10.0,
+      UiStyle.sharp => 3.0,
+      UiStyle.outlined => 18.0,
+    };
+    final borderWidth = switch (style) {
+      UiStyle.rounded => 1.0,
+      UiStyle.flat => 1.0,
+      UiStyle.sharp => 1.3,
+      UiStyle.outlined => 1.8,
+    };
+    final shadowAlpha = switch (style) {
+      UiStyle.rounded => 0.12,
+      UiStyle.flat => 0.0,
+      UiStyle.sharp => 0.08,
+      UiStyle.outlined => 0.0,
+    };
     return SafeArea(
       top: false,
       minimum: const EdgeInsets.fromLTRB(12, 0, 12, 8),
       child: Container(
         decoration: BoxDecoration(
           color: scheme.surface,
-          borderRadius: BorderRadius.circular(26),
-          border: Border.all(color: scheme.outlineVariant),
-          boxShadow: [
-            BoxShadow(
-              color: scheme.shadow.withValues(alpha: 0.12),
-              blurRadius: 18,
-              offset: const Offset(0, 6),
-            ),
-          ],
+          borderRadius: BorderRadius.circular(radius),
+          border: Border.all(color: scheme.outlineVariant, width: borderWidth),
+          boxShadow: shadowAlpha == 0
+              ? null
+              : [
+                  BoxShadow(
+                    color: scheme.shadow.withValues(alpha: shadowAlpha),
+                    blurRadius: 18,
+                    offset: const Offset(0, 6),
+                  ),
+                ],
         ),
         clipBehavior: Clip.antiAlias,
         child: NavigationBar(
@@ -176,6 +205,10 @@ class _AppShellState extends State<AppShell> {
         AppLayout.classic => _classicNav(context, warnCount),
         AppLayout.emerald => _emeraldNav(context, warnCount),
         AppLayout.compact => _compactNav(context, warnCount),
+        AppLayout.ocean => _classicNav(context, warnCount),
+        AppLayout.sunset => _emeraldNav(context, warnCount),
+        AppLayout.violet => _classicNav(context, warnCount),
+        AppLayout.contrast => _classicNav(context, warnCount),
       },
     );
   }

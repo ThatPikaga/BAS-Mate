@@ -17,21 +17,23 @@ import 'platform/fs.dart';
 import 'platform/platform.dart';
 
 const Map<String, String> defaultSchemas = {
-  'income':
-      'CREATE TABLE "{name}" (id INTEGER PRIMARY KEY AUTOINCREMENT, entry_date DATE, income_category TEXT, income_type TEXT, amount REAL, nett_gst REAL, gst REAL, notes TEXT, created_date DATE, attachment BLOB)',
-  'expenses':
-      'CREATE TABLE "{name}" (id INTEGER PRIMARY KEY AUTOINCREMENT, entry_date DATE, expense_category TEXT, expense_type TEXT, amount REAL, business_use INTEGER, business_amount REAL, nett_gst REAL, gst REAL, notes TEXT, created_date DATE, attachment BLOB)',
-  'wages':
-      'CREATE TABLE "{name}" (id INTEGER PRIMARY KEY AUTOINCREMENT, entry_date DATE, employee TEXT, wage REAL, withheld_type TEXT, withheld REAL, superannuation REAL, notes TEXT, created_date DATE, attachment BLOB)',
-  'extras':
-      'CREATE TABLE "{name}" (id INTEGER PRIMARY KEY, label TEXT, quarter INTEGER, amount REAL)',
-  'categories':
-      'CREATE TABLE "{name}" (id INTEGER PRIMARY KEY AUTOINCREMENT, category TEXT, category_type TEXT, includes_gst TEXT, super_percent REAL, business_use INTEGER)',
+  'income': 'CREATE TABLE "{name}" (id INTEGER PRIMARY KEY AUTOINCREMENT, entry_date DATE, income_category TEXT, income_type TEXT, amount REAL, nett_gst REAL, gst REAL, notes TEXT, created_date DATE, attachment BLOB)',
+  'expenses': 'CREATE TABLE "{name}" (id INTEGER PRIMARY KEY AUTOINCREMENT, entry_date DATE, expense_category TEXT, expense_type TEXT, amount REAL, business_use INTEGER, business_amount REAL, nett_gst REAL, gst REAL, notes TEXT, created_date DATE, attachment BLOB)',
+  'wages': 'CREATE TABLE "{name}" (id INTEGER PRIMARY KEY AUTOINCREMENT, entry_date DATE, employee TEXT, wage REAL, withheld_type TEXT, withheld REAL, superannuation REAL, notes TEXT, created_date DATE, attachment BLOB)',
+  'extras': 'CREATE TABLE "{name}" (id INTEGER PRIMARY KEY, label TEXT, quarter INTEGER, amount REAL)',
+  'categories': 'CREATE TABLE "{name}" (id INTEGER PRIMARY KEY AUTOINCREMENT, category TEXT, category_type TEXT, includes_gst TEXT, super_percent REAL, business_use INTEGER)',
 };
 
-const List<String> kinds = ['income', 'expenses', 'wages', 'extras', 'categories'];
+const List<String> kinds = [
+  'income',
+  'expenses',
+  'wages',
+  'extras',
+  'categories',
+];
 
-const String basSchema = 'CREATE TABLE IF NOT EXISTS "bas" (id INTEGER PRIMARY KEY '
+const String basSchema =
+    'CREATE TABLE IF NOT EXISTS "bas" (id INTEGER PRIMARY KEY '
     'AUTOINCREMENT, tax_year INTEGER, business_name TEXT, abn String, bas_name '
     'TEXT, gst REAL, created_date DATE, complete TEXT, address TEXT, email '
     'TEXT, phone TEXT)';
@@ -149,7 +151,8 @@ class QbsDatabase {
     } on SqliteException catch (e) {
       db?.close();
       throw InvalidQbsException(
-          '$path is not a valid .qbs (SQLite) file${e.message.isEmpty ? '' : ' — ${e.message}'}');
+        '$path is not a valid .qbs (SQLite) file${e.message.isEmpty ? '' : ' — ${e.message}'}',
+      );
     } catch (e) {
       db?.close();
       throw InvalidQbsException('$path could not be opened: $e');
@@ -223,7 +226,9 @@ class QbsDatabase {
   static String _table(Worksheet ws, String kind) {
     final name = ws.basName;
     if (!RegExp(_ident).hasMatch(name)) {
-      throw ArgumentError('worksheet name "$name" is not a safe SQL identifier');
+      throw ArgumentError(
+        'worksheet name "$name" is not a safe SQL identifier',
+      );
     }
     return '${name}_$kind';
   }
@@ -250,7 +255,10 @@ class QbsDatabase {
 
   List<Map<String, Object?>> _select(String table, List<String> wanted) {
     final cols = _cols(table);
-    final present = [for (final c in wanted) if (cols.contains(c)) c];
+    final present = [
+      for (final c in wanted)
+        if (cols.contains(c)) c,
+    ];
     if (present.isEmpty) return [];
     final sql = 'SELECT ${present.map((c) => '"$c"').join(', ')} FROM "$table"';
     return [
@@ -291,20 +299,46 @@ class QbsDatabase {
   // ---- transactions ---------------------------------------------------
   static const Map<String, List<String>> wanted = {
     'income': [
-      'id', 'entry_date', 'income_category', 'income_type', 'amount',
-      'nett_gst', 'gst', 'notes',
+      'id',
+      'entry_date',
+      'income_category',
+      'income_type',
+      'amount',
+      'nett_gst',
+      'gst',
+      'notes',
     ],
     'expenses': [
-      'id', 'entry_date', 'expense_category', 'expense_type', 'amount',
-      'business_use', 'business_amount', 'nett_gst', 'gst', 'notes',
+      'id',
+      'entry_date',
+      'expense_category',
+      'expense_type',
+      'amount',
+      'business_use',
+      'business_amount',
+      'nett_gst',
+      'gst',
+      'notes',
     ],
     'wages': [
-      'id', 'entry_date', 'employee', 'wage', 'withheld_type', 'withheld',
-      'superannuation', 'notes',
+      'id',
+      'entry_date',
+      'employee',
+      'wage',
+      'withheld_type',
+      'withheld',
+      'superannuation',
+      'notes',
     ],
     'categories': [
-      'id', 'category', 'category_type', 'includes_gst', 'super_percent',
-      'business_use', 'capital', 'cogs',
+      'id',
+      'category',
+      'category_type',
+      'includes_gst',
+      'super_percent',
+      'business_use',
+      'capital',
+      'cogs',
     ],
     'extras': ['id', 'label', 'quarter', 'amount'],
   };
@@ -314,22 +348,24 @@ class QbsDatabase {
     if (!_has(table)) return [];
     if (kind == 'categories') {
       final cols = _cols(table);
-      final present = [for (final c in wanted[kind]!) if (cols.contains(c)) c];
+      final present = [
+        for (final c in wanted[kind]!)
+          if (cols.contains(c)) c,
+      ];
       if (present.isEmpty) return [];
       final names = present.map((c) => '"$c"').join(', ');
       final rows = _db.select('SELECT rowid AS _rowid, $names FROM "$table"');
       return [
-        for (final row in rows) {
-          for (final c in present) c: row[c],
-          '_rowid': row['_rowid'],
-        },
+        for (final row in rows)
+          {for (final c in present) c: row[c], '_rowid': row['_rowid']},
       ];
     }
     final rows = _select(table, wanted[kind]!);
     if (const ['income', 'expenses', 'wages'].contains(kind)) {
       rows.sort((a, b) {
-        final dateCompare =
-            (a['entry_date'] ?? '').toString().compareTo((b['entry_date'] ?? '').toString());
+        final dateCompare = (a['entry_date'] ?? '').toString().compareTo(
+          (b['entry_date'] ?? '').toString(),
+        );
         if (dateCompare != 0) return dateCompare;
         return asInt(a['id']).compareTo(asInt(b['id']));
       });
@@ -339,7 +375,14 @@ class QbsDatabase {
 
   List<Map<String, Object?>> preferences() {
     if (!_has('preferences')) return [];
-    return _select('preferences', ['id', 'name', 'field1', 'field2', 'field3', 'field4']);
+    return _select('preferences', [
+      'id',
+      'name',
+      'field1',
+      'field2',
+      'field3',
+      'field4',
+    ]);
   }
 
   // ---- GST arithmetic (must match the stored values) ------------------
@@ -349,15 +392,21 @@ class QbsDatabase {
     double gstRate = 0.10,
   }) {
     final type = (incomeType ?? '').toLowerCase();
-    final noGst = type.contains('gst-free') ||
+    final noGst =
+        type.contains('gst-free') ||
         type.contains('gst free') ||
         type.contains('export');
     final gst = noGst ? 0.0 : roundCents(amount * gstRate / (1 + gstRate));
     return (nettGst: roundCents(amount - gst), gst: gst);
   }
 
-  static ({double businessUse, double businessAmount, double nettGst, double gst})
-      deriveExpense(
+  static ({
+    double businessUse,
+    double businessAmount,
+    double nettGst,
+    double gst,
+  })
+  deriveExpense(
     double amount,
     Object? businessUse,
     String? expenseType, {
@@ -380,26 +429,31 @@ class QbsDatabase {
   // ---- write operations ------------------------------------------------
   int _insert(String table, Map<String, Object?> data) {
     final cols = _cols(table);
-    final keys = [for (final k in data.keys) if (cols.contains(k)) k];
+    final keys = [
+      for (final k in data.keys)
+        if (cols.contains(k)) k,
+    ];
     if (keys.isEmpty) throw StateError('no known columns for $table');
     final names = keys.map((k) => '"$k"').join(', ');
     final placeholders = List.filled(keys.length, '?').join(', ');
-    _db.execute(
-      'INSERT INTO "$table" ($names) VALUES ($placeholders)',
-      [for (final k in keys) data[k]],
-    );
+    _db.execute('INSERT INTO "$table" ($names) VALUES ($placeholders)', [
+      for (final k in keys) data[k],
+    ]);
     return _db.lastInsertRowId;
   }
 
   void _update(String table, Object id, Map<String, Object?> data) {
     final cols = _cols(table);
-    final keys = [for (final k in data.keys) if (cols.contains(k)) k];
+    final keys = [
+      for (final k in data.keys)
+        if (cols.contains(k)) k,
+    ];
     if (keys.isEmpty) throw StateError('no known columns for $table');
     final sets = keys.map((k) => '"$k" = ?').join(', ');
-    _db.execute(
-      'UPDATE "$table" SET $sets WHERE id = ?',
-      [for (final k in keys) data[k], id],
-    );
+    _db.execute('UPDATE "$table" SET $sets WHERE id = ?', [
+      for (final k in keys) data[k],
+      id,
+    ]);
   }
 
   /// Adds an income, expense or wage row, deriving GST and business-use fields.
@@ -500,11 +554,7 @@ class QbsDatabase {
   }
 
   /// Renames a category on every transaction in this worksheet too.
-  int updateCategory(
-    Worksheet ws,
-    int rowId,
-    Map<String, Object?> data,
-  ) {
+  int updateCategory(Worksheet ws, int rowId, Map<String, Object?> data) {
     _ensureWritable();
     final table = _table(ws, 'categories');
     final old = _db.select(
@@ -517,20 +567,21 @@ class QbsDatabase {
         : old.first['category_type']?.toString().toUpperCase();
 
     final cols = _cols(table);
-    final keys = [for (final k in data.keys) if (cols.contains(k)) k];
+    final keys = [
+      for (final k in data.keys)
+        if (cols.contains(k)) k,
+    ];
     if (keys.isNotEmpty) {
       final sets = keys.map((k) => '"$k" = ?').join(', ');
-      _db.execute(
-        'UPDATE "$table" SET $sets WHERE rowid = ?',
-        [for (final k in keys) data[k], rowId],
-      );
+      _db.execute('UPDATE "$table" SET $sets WHERE rowid = ?', [
+        for (final k in keys) data[k],
+        rowId,
+      ]);
     }
 
     final newName = data['category']?.toString();
     var updated = 0;
-    if (oldCategory != null &&
-        newName != null &&
-        oldCategory != newName) {
+    if (oldCategory != null && newName != null && oldCategory != newName) {
       final mapping = {
         'INCOME': ('income', 'income_category'),
         'EXPENSE': ('expenses', 'expense_category'),
@@ -558,10 +609,10 @@ class QbsDatabase {
       [label, quarter],
     );
     if (existing.isNotEmpty) {
-      _db.execute(
-        'UPDATE "$table" SET amount = ? WHERE id = ?',
-        [amount, existing.first['id']],
-      );
+      _db.execute('UPDATE "$table" SET amount = ? WHERE id = ?', [
+        amount,
+        existing.first['id'],
+      ]);
     } else {
       _db.execute(
         'INSERT INTO "$table" (label, quarter, amount) VALUES (?, ?, ?)',
@@ -581,8 +632,9 @@ class QbsDatabase {
   }
 
   // ---- worksheets ------------------------------------------------------
-  Map<String, int> worksheetCounts(Worksheet ws) =>
-      {for (final kind in kinds) kind: transactions(ws, kind).length};
+  Map<String, int> worksheetCounts(Worksheet ws) => {
+    for (final kind in kinds) kind: transactions(ws, kind).length,
+  };
 
   bool _cloneSchema(String templateTable, String newTable) {
     final row = _db.select(
@@ -607,10 +659,14 @@ class QbsDatabase {
     final name = businessName.trim();
     if (name.isEmpty) throw ArgumentError('business name is required');
     final existing = worksheets();
-    if (existing.any((w) =>
-        w.taxYear == taxYear && w.businessName.toLowerCase() == name.toLowerCase())) {
+    if (existing.any(
+      (w) =>
+          w.taxYear == taxYear &&
+          w.businessName.toLowerCase() == name.toLowerCase(),
+    )) {
       throw ArgumentError(
-          'a worksheet already exists for $name in ${fyLabel(taxYear)}');
+        'a worksheet already exists for $name in ${fyLabel(taxYear)}',
+      );
     }
 
     final prefix = name.toLowerCase().replaceAll(RegExp('[^a-z0-9]'), '');
@@ -662,18 +718,22 @@ class QbsDatabase {
         final sourceCols = _cols(src);
         final destCols = _cols(dst);
         final keep = [
-          'category', 'category_type', 'includes_gst', 'super_percent',
-          'business_use', 'cogs', 'capital',
+          'category',
+          'category_type',
+          'includes_gst',
+          'super_percent',
+          'business_use',
+          'cogs',
+          'capital',
         ].where((c) => sourceCols.contains(c) && destCols.contains(c)).toList();
         if (keep.isNotEmpty) {
           final names = keep.map((c) => '"$c"').join(', ');
           final rows = _db.select('SELECT $names FROM "$src"');
           final placeholders = List.filled(keep.length, '?').join(', ');
           for (final row in rows) {
-            _db.execute(
-              'INSERT INTO "$dst" ($names) VALUES ($placeholders)',
-              [for (final c in keep) row[c]],
-            );
+            _db.execute('INSERT INTO "$dst" ($names) VALUES ($placeholders)', [
+              for (final c in keep) row[c],
+            ]);
           }
         }
       }
@@ -760,29 +820,23 @@ class QbsDatabase {
 
   // ---- receipt attachments ---------------------------------------------
   /// Stores the receipt photo (or PDF bytes) against a row.
-  void setAttachment(
-    Worksheet ws,
-    String kind,
-    int rowId,
-    Uint8List? bytes,
-  ) {
+  void setAttachment(Worksheet ws, String kind, int rowId, Uint8List? bytes) {
     _ensureWritable();
     final table = _table(ws, kind);
     if (!_cols(table).contains('attachment')) return;
-    _db.execute(
-      'UPDATE "$table" SET attachment = ? WHERE id = ?',
-      [bytes, rowId],
-    );
+    _db.execute('UPDATE "$table" SET attachment = ? WHERE id = ?', [
+      bytes,
+      rowId,
+    ]);
   }
 
   /// The stored receipt photo for a row, or null.
   Uint8List? attachment(Worksheet ws, String kind, int rowId) {
     final table = _table(ws, kind);
     if (!_has(table) || !_cols(table).contains('attachment')) return null;
-    final rows = _db.select(
-      'SELECT attachment FROM "$table" WHERE id = ?',
-      [rowId],
-    );
+    final rows = _db.select('SELECT attachment FROM "$table" WHERE id = ?', [
+      rowId,
+    ]);
     if (rows.isEmpty) return null;
     final value = rows.first['attachment'];
     if (value is Uint8List) return value;
@@ -857,12 +911,15 @@ class QbsDatabase {
   /// Everything remembered about merchants, most used first.
   List<Map<String, Object?>> merchantMemory() {
     if (!_has('merchant_memory')) return [];
-    return _db.select(
-      'SELECT merchant, category, expense_type, includes_gst, business_use, '
-      'hits, last_used FROM "merchant_memory" ORDER BY hits DESC, last_used DESC',
-    ).map((row) => <String, Object?>{
-          for (final key in row.keys) key: row[key],
-        }).toList();
+    return _db
+        .select(
+          'SELECT merchant, category, expense_type, includes_gst, business_use, '
+          'hits, last_used FROM "merchant_memory" ORDER BY hits DESC, last_used DESC',
+        )
+        .map(
+          (row) => <String, Object?>{for (final key in row.keys) key: row[key]},
+        )
+        .toList();
   }
 
   /// The classification history the categoriser expects, newest first.
@@ -871,8 +928,8 @@ class QbsDatabase {
       for (final row in merchantMemory())
         Classification(
           category: (row['category'] ?? '').toString(),
-          expenseType:
-              (row['expense_type'] ?? ExpenseTypes.nonCapital).toString(),
+          expenseType: (row['expense_type'] ?? ExpenseTypes.nonCapital)
+              .toString(),
           includesGst: row['includes_gst'] == null
               ? true
               : asBool(row['includes_gst']),
@@ -893,6 +950,65 @@ class QbsDatabase {
       .trim();
 
   // ---- duplicate detection ---------------------------------------------
+  /// Existing row that looks like the same transaction, or null.
+  Map<String, Object?>? findDuplicateTransaction(
+    Worksheet ws,
+    String kind,
+    Map<String, Object?> data, {
+    int? excludeId,
+  }) {
+    if (!const ['income', 'expenses', 'wages'].contains(kind)) return null;
+    final table = _table(ws, kind);
+    if (!_has(table)) return null;
+    final date = (data['entry_date'] ?? '').toString().trim();
+    final nameKey = kind == 'wages'
+        ? 'employee'
+        : kind == 'income'
+        ? 'income_category'
+        : 'expense_category';
+    final amountKey = kind == 'wages' ? 'wage' : 'amount';
+    final name = (data[nameKey] ?? '').toString().trim().toLowerCase();
+    final amount = asDouble(data[amountKey]);
+    for (final row in transactions(ws, kind)) {
+      if (excludeId != null && asInt(row['id']) == excludeId) continue;
+      final rowDate = (row['entry_date'] ?? '').toString().trim();
+      if (rowDate != date) continue;
+      final rowName = (row[nameKey] ?? '').toString().trim().toLowerCase();
+      if (rowName != name) continue;
+      final rowAmount = asDouble(row[amountKey]);
+      if ((rowAmount - amount).abs() > 0.011) continue;
+      return row;
+    }
+    return null;
+  }
+
+  /// Existing category with the same normalised name + category_type, or null.
+  Map<String, Object?>? findDuplicateCategory(
+    Worksheet ws, {
+    required String name,
+    required String categoryType,
+    int? excludeRowId,
+  }) {
+    final table = _table(ws, 'categories');
+    if (!_has(table)) return null;
+    final targetName = name.trim().toLowerCase();
+    final targetType = categoryType.trim().toUpperCase();
+    for (final row in transactions(ws, 'categories')) {
+      if (excludeRowId != null && asInt(row['_rowid']) == excludeRowId) {
+        continue;
+      }
+      final rowType = (row['category_type'] ?? '')
+          .toString()
+          .trim()
+          .toUpperCase();
+      if (rowType != targetType) continue;
+      final rowName = (row['category'] ?? '').toString().trim().toLowerCase();
+      if (rowName != targetName) continue;
+      return row;
+    }
+    return null;
+  }
+
   /// Looks for an existing expense that is probably the same purchase, so a
   /// receipt photographed twice does not double-count the GST.
   Map<String, Object?>? findDuplicateExpense(
@@ -912,8 +1028,7 @@ class QbsDatabase {
       if (otherDate.difference(date).inDays.abs() > withinDays) continue;
       if (category != null && category.isNotEmpty) {
         final otherCategory = (row['expense_category'] ?? '').toString();
-        if (_norm(otherCategory) !=
-            _norm(category)) {
+        if (_norm(otherCategory) != _norm(category)) {
           continue;
         }
       }
@@ -925,12 +1040,7 @@ class QbsDatabase {
   /// Validates that a file looks like a `.qbs` worth opening, without keeping
   /// it open. Returns its worksheets.
   static List<Worksheet> inspect(AppFs fs, String path) {
-    final db = open(
-      path,
-      readOnly: true,
-      backupsDir: '',
-      fs: fs,
-    );
+    final db = open(path, readOnly: true, backupsDir: '', fs: fs);
     try {
       return db.worksheets();
     } finally {

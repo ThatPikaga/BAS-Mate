@@ -161,7 +161,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
                 _chartOfAccountsCard(context, ws),
               ],
-              const SectionHeading('Appearance'),
+              const SectionHeading(
+                'Appearance',
+                caption: 'Theme, layout and UI style',
+              ),
               SectionCard(
                 padding: const EdgeInsets.all(12),
                 child: Column(
@@ -204,6 +207,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     const SizedBox(height: 8),
                     for (final layout in AppLayout.values)
                       _layoutOption(context, layout),
+                    const SizedBox(height: 6),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 2),
+                      child: Text(
+                        'UI style',
+                        style: context.text.bodyMedium!.copyWith(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 13.5,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    for (final style in UiStyle.values)
+                      _styleOption(context, style),
                     const SizedBox(height: 2),
                     Divider(height: 1, color: context.scheme.outlineVariant),
                     SwitchListTile.adaptive(
@@ -248,7 +265,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   _tile(
                     context,
                     icon: Icons.offline_bolt_outlined,
-                    title: 'OpenAusBAS 0.2.0',
+                    title: 'OpenAusBAS 0.3.0',
                     subtitle: 'No network code runs unless you check rates or use cloud backup',
                   ),
                   _tile(
@@ -791,6 +808,65 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       const SizedBox(height: 2),
                       Text(
                         layout.description,
+                        style: context.text.bodySmall!.copyWith(fontSize: 11.2),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _styleOption(BuildContext context, UiStyle style) {
+    final selected = controller.uiStyle == style;
+    final scheme = context.scheme;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Material(
+        color: selected
+            ? scheme.primary.withValues(alpha: context.isDark ? 0.22 : 0.10)
+            : context.tint.sunken,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: BorderSide(
+            color: selected ? scheme.primary : scheme.outlineVariant,
+            width: selected ? 1.4 : 1,
+          ),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          key: Key('style-${style.key}'),
+          onTap: () => controller.setUiStyle(style),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            child: Row(
+              children: [
+                Icon(
+                  selected
+                      ? Icons.radio_button_checked
+                      : Icons.radio_button_off,
+                  size: 19,
+                  color: selected ? scheme.primary : scheme.onSurfaceVariant,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        style.label,
+                        style: context.text.bodyMedium!.copyWith(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 13.5,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        style.description,
                         style: context.text.bodySmall!.copyWith(fontSize: 11.2),
                       ),
                     ],

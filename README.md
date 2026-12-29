@@ -4,7 +4,7 @@
 
 # OpenAusBAS
 
-[![latest release](https://img.shields.io/github/v/release/ThatPikaga/BAS-Mate?label=download&color=0A5A46)](https://github.com/ThatPikaga/BAS-Mate/releases/latest)
+[![latest release](https://img.shields.io/github/v/release/ThatPikaga/OpenAusBAS.mobile?label=download&color=0A5A46)](https://github.com/ThatPikaga/OpenAusBAS.mobile/releases/latest)
 [![PWA](https://img.shields.io/badge/PWA-offline--first-blue?logo=pwa)](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps)
 [![Flutter](https://img.shields.io/badge/Flutter-Android_%2B_Web-02569B?logo=flutter&logoColor=white)](https://flutter.dev)
 [![PySide6](https://img.shields.io/badge/Desktop-PySide6-41CD52?logo=qt&logoColor=white)](https://doc.qt.io/qtforpython-6/)
@@ -27,7 +27,7 @@
 and serve the folder:
 
 ```bash
-unzip OpenAusBAS-0.2.0-web.zip -d openausbas
+unzip OpenAusBAS-0.3.0-web.zip -d openausbas
 cd openausbas
 python3 -m http.server 8080      # then open http://localhost:8080
 ```
@@ -88,10 +88,10 @@ through optional Google Drive backup.
 | **Categories that match reality** | **164 categories** with GST treatment baked in, a **248-entry merchant knowledge base** and **333 receipt keywords** — and it learns: file Bunnings once and later Bunnings receipts match. |
 | **Validation before you lodge** | Dates outside the year, missing categories, 0% business use, negative amounts, annual-vs-quarters mismatches, an ABN failing the ATO checksum, and GST that isn't total ÷ 11. |
 | **Australian tax treatment** | Cash-basis GST, business-use percentages, capital vs non-capital, GST-free / input-taxed / export, PAYG instalments (T1×T2, T7/T8/T9/T11), fuel tax credits, WET and LCT. |
-| **Automation** | BAS due-date countdown (28 Oct / 28 Feb / 28 Apr / 28 Jul), super dates, tax-invoice reminders over $82.50, duplicate detection, recurring bills, instant asset write-off notes. |
+| **Automation** | BAS due-date countdown (28 Oct / 28 Feb / 28 Apr / 28 Jul), super dates, tax-invoice reminders over $82.50, duplicate detection with a confirmation prompt and **Add anyway?** choice before saving duplicate income, expenses, wages or categories, recurring bills, instant asset write-off notes. |
 | **Reports** | Profit & loss, GST summary, category breakdown, quarterly comparison, PAYG/super, CSV export for your accountant. |
 | **Category search** | Search the category list as you type when picking a category or managing categories. |
-| **Three UI layouts** | **Classic** (the default look), **Emerald** (green & gold), and **Compact** (denser), selectable in Settings. |
+| **7 themes & 4 UI styles** | **Classic** (default), **Emerald**, **Compact**, **Ocean**, **Sunset**, **Violet** and **High Contrast** themes, plus independent **Rounded** (default), **Flat**, **Sharp** and **Outlined** UI styles, selectable in Settings → Appearance. |
 | **Subtle sound effects** | Soft tap, success and delete chimes — on by default, with a **Sound effects** toggle in Settings. |
 | **Optional Google Drive backup & sync** | Tap **Sign in with Google** to sync your `.qbs` across phone and OpenAusBAS-Desktop through a hidden file in your own Drive. Auto-pulled on open and debounced auto-upload after changes, with conflict backups. Stays local if disconnected. See [`docs/CLOUD_SYNC.md`](docs/CLOUD_SYNC.md). |
 | **Desktop companion** | **[OpenAusBAS-Desktop](https://github.com/ThatPikaga/OpenAusBAS)** (Python, PySide6, dark blue & gold icon) for Windows, macOS and Linux shares the same `.qbs` file format and Sign in with Google cloud sync. |
@@ -143,8 +143,9 @@ with OpenAusBAS-Desktop. It stays local if you leave it disconnected — see
 ## Screenshots
 
 Captured from the deployed web/PWA build using the built-in demo data (all
-figures invented). The phone layout defaults to the **Classic** design; the
-other two layouts and cloud backup are in Settings.
+figures invented). The phone layout defaults to the **Classic** theme with the
+**Rounded** UI style; seven themes, four UI styles and cloud backup are in
+Settings.
 
 <table>
   <tr>
@@ -158,7 +159,7 @@ other two layouts and cloud backup are in Settings.
     <td width="33%"><img src="docs/screenshots/category-picker.png" alt="Category picker sheet with search field and filtered results"><br><sub><b>Category search</b> — pick expense, income or wage categories fast</sub></td>
   </tr>
   <tr>
-    <td width="33%"><img src="docs/screenshots/settings-appearance.png" alt="Settings screen showing layout choices and sound effects toggle"><br><sub><b>Settings</b> — Classic / Emerald / Compact layouts and sound</sub></td>
+    <td width="33%"><img src="docs/screenshots/settings-appearance.png" alt="Settings screen showing theme and UI style choices and sound effects toggle"><br><sub><b>Settings</b> — 7 themes, 4 UI styles and sound</sub></td>
     <td width="33%"><img src="docs/screenshots/settings-cloud.png" alt="Settings screen showing optional Google Drive cloud backup controls"><br><sub><b>Cloud backup</b> — optional Google Drive sync with Sign in with Google</sub></td>
     <td width="33%"><img src="docs/screenshots/emerald.png" alt="BAS screen using the Emerald layout"><br><sub><b>Emerald layout</b> — green &amp; gold with floating navigation</sub></td>
   </tr>
@@ -432,8 +433,8 @@ test/                   9 files - BAS maths, database, parser, OCR, UI
 ## Setup & Local Development
 
 ```bash
-git clone https://github.com/ThatPikaga/BAS-Mate.git
-cd BAS-Mate                      # repository keeps its original name; the app is OpenAusBAS
+git clone https://github.com/ThatPikaga/OpenAusBAS.mobile.git
+cd OpenAusBAS.mobile
 flutter pub get
 flutter test                    # 218 tests
 flutter analyze                 # clean

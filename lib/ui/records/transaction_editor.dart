@@ -871,11 +871,6 @@ class _TxnEditorState extends State<_TxnEditor> {
       );
       return;
     }
-    setState(() {
-      _saving = true;
-      _error = null;
-    });
-
     final data = <String, Object?>{
       'entry_date': _date,
       'notes': _notes.text.trim(),
@@ -898,6 +893,59 @@ class _TxnEditorState extends State<_TxnEditor> {
       data['withheld'] = roundCents(parseAmount(_withheld.text) ?? 0);
       data['superannuation'] = roundCents(parseAmount(_super.text) ?? 0);
     }
+
+    final duplicate = controller.findDuplicateTransaction(
+      kind,
+      data,
+      excludeId: isEdit ? asInt(widget.row!['id']) : null,
+    );
+    if (duplicate != null) {
+      final label = kind == 'income'
+          ? 'income'
+          : kind == 'expenses'
+          ? 'expense'
+          : 'wage';
+      final nameKey = kind == 'wages'
+          ? 'employee'
+          : kind == 'income'
+          ? 'income_category'
+          : 'expense_category';
+      final amountKey = kind == 'wages' ? 'wage' : 'amount';
+      final dupDate = (duplicate['entry_date'] ?? '').toString();
+      final dupName = (duplicate[nameKey] ?? '').toString();
+      final dupAmount = asDouble(duplicate[amountKey]);
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          key: const Key('duplicate-dialog'),
+          title: const Text('Possible duplicate'),
+          content: Text(
+            "You've already entered this $label:\n\n"
+            "$dupDate · $dupName · ${money(dupAmount)}\n\n"
+            "Do you still want to ${isEdit ? 'save this duplicate' : 'add this duplicate'}?",
+          ),
+          actions: [
+            TextButton(
+              key: const Key('duplicate-cancel'),
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              key: const Key('duplicate-confirm'),
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: Text(isEdit ? 'Save anyway' : 'Add anyway'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true) return;
+      if (!mounted) return;
+    }
+
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
 
     try {
       if (isEdit) {

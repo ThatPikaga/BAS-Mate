@@ -293,6 +293,7 @@ class _CategoriesSheetState extends State<_CategoriesSheet> {
     );
 
     if (saved != true) return;
+    if (!mounted) return;
     final data = <String, Object?>{
       'category': name.text.trim(),
       'category_type': _type,
@@ -303,6 +304,41 @@ class _CategoriesSheetState extends State<_CategoriesSheet> {
     } else {
       data['includes_gst'] = includesGst ? 'TRUE' : 'FALSE';
       data['business_use'] = businessUse.round();
+    }
+
+    final duplicate = widget.controller.findDuplicateCategory(
+      name: (data['category'] ?? '').toString(),
+      categoryType: _type,
+      excludeRowId: isNew ? null : asInt(category!['_rowid']),
+    );
+    if (duplicate != null) {
+      final dupName = (duplicate['category'] ?? name.text.trim()).toString();
+      final noun = _type == 'EMPLOYEE' ? 'person' : 'category';
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          key: const Key('duplicate-category-dialog'),
+          title: const Text('Possible duplicate category'),
+          content: Text(
+            "You've already got a $noun called \"$dupName\".\n\n"
+            "Do you still want to ${isNew ? 'add' : 'save'} this duplicate?",
+          ),
+          actions: [
+            TextButton(
+              key: const Key('duplicate-category-cancel'),
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              key: const Key('duplicate-category-confirm'),
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: Text(isNew ? 'Add anyway' : 'Save anyway'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true) return;
+      if (!mounted) return;
     }
     try {
       if (isNew) {

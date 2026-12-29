@@ -105,6 +105,70 @@ void main() {
     expect(find.text('Records'), findsWidgets);
   });
 
+  testWidgets('new theme and UI style switch, persist and change shapes', (
+    tester,
+  ) async {
+    await pumpApp(tester, const Size(430, 900));
+    final classicTheme = Theme.of(tester.element(find.byType(NavigationBar)));
+    await openSettings(tester);
+
+    await scrollTo(tester, find.byKey(const Key('layout-ocean')));
+    await tester.tap(find.byKey(const Key('layout-ocean')));
+    await tester.pumpAndSettle();
+    expect(controller.layout, AppLayout.ocean);
+    final oceanTheme = Theme.of(tester.element(find.byType(NavigationBar)));
+    expect(
+      oceanTheme.colorScheme.primary,
+      isNot(classicTheme.colorScheme.primary),
+    );
+    final oceanCard = oceanTheme.cardTheme.shape as RoundedRectangleBorder;
+    expect(oceanCard.borderRadius, BorderRadius.circular(20));
+
+    await scrollTo(tester, find.byKey(const Key('style-sharp')));
+    await tester.tap(find.byKey(const Key('style-sharp')));
+    await tester.pumpAndSettle();
+    expect(controller.uiStyle, UiStyle.sharp);
+    final sharpTheme = Theme.of(tester.element(find.byType(NavigationBar)));
+    final sharpCard = sharpTheme.cardTheme.shape as RoundedRectangleBorder;
+    expect(sharpCard.borderRadius, BorderRadius.circular(3));
+    expect(sharpTheme.cardTheme.elevation, 0);
+
+    await scrollTo(tester, find.byKey(const Key('style-flat')));
+    await tester.tap(find.byKey(const Key('style-flat')));
+    await tester.pumpAndSettle();
+    expect(controller.uiStyle, UiStyle.flat);
+    final flatTheme = Theme.of(tester.element(find.byType(NavigationBar)));
+    final flatCard = flatTheme.cardTheme.shape as RoundedRectangleBorder;
+    expect(flatCard.borderRadius, BorderRadius.circular(10));
+
+    final persisted = await AppConfig.load(paths);
+    expect(persisted.layout, 'ocean');
+    expect(persisted.uiStyle, 'flat');
+  });
+
+  test('AppConfig round-trips new layout keys and uiStyle', () async {
+    expect(AppConfig().layout, 'classic');
+    expect(AppConfig().uiStyle, 'rounded');
+    for (final layout in AppLayout.values) {
+      expect(appLayoutFromKey(layout.key), layout);
+    }
+    expect(appLayoutFromKey('ocean'), AppLayout.ocean);
+    expect(appLayoutFromKey('sunset'), AppLayout.sunset);
+    expect(appLayoutFromKey('violet'), AppLayout.violet);
+    expect(appLayoutFromKey('contrast'), AppLayout.contrast);
+    expect(appLayoutFromKey('unknown'), AppLayout.classic);
+    expect(uiStyleFromKey('sharp'), UiStyle.sharp);
+    expect(uiStyleFromKey('flat'), UiStyle.flat);
+    expect(uiStyleFromKey('outlined'), UiStyle.outlined);
+    expect(uiStyleFromKey('unknown'), UiStyle.rounded);
+
+    final config = AppConfig(layout: 'sunset', uiStyle: 'outlined');
+    await config.save(paths);
+    final loaded = await AppConfig.load(paths);
+    expect(loaded.layout, 'sunset');
+    expect(loaded.uiStyle, 'outlined');
+  });
+
   testWidgets('sound toggle persists in config', (tester) async {
     await pumpApp(tester, const Size(430, 900));
     await openSettings(tester);

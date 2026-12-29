@@ -18,8 +18,16 @@ class BasMateApp extends StatelessWidget {
         return MaterialApp(
           title: 'OpenAusBAS',
           debugShowCheckedModeBanner: false,
-          theme: basTheme(Brightness.light, layout: controller.layout),
-          darkTheme: basTheme(Brightness.dark, layout: controller.layout),
+          theme: basTheme(
+            Brightness.light,
+            layout: controller.layout,
+            style: controller.uiStyle,
+          ),
+          darkTheme: basTheme(
+            Brightness.dark,
+            layout: controller.layout,
+            style: controller.uiStyle,
+          ),
           themeMode: controller.themeMode,
           home: controller.hasWorksheet
               ? AppShell(controller: controller)
