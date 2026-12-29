@@ -1,188 +1,255 @@
+# OpenAusBAS
+
+## Download and install
+
+- **Hosted PWA (phone and computer):** **https://thatpikaga.github.io/OpenAusBAS.mobile/**
+  Open it in Chrome on Android (menu → **Install app**) or Safari on iPhone/iPad
+  (**Share → Add to Home Screen**). It works offline after the first visit and
+  updates automatically when a new build is deployed.
+- **Latest release zip:** **https://github.com/ThatPikaga/OpenAusBAS.mobile/releases/latest**
+  Download the web build zip, unzip it and serve the folder, or upload it to any
+  static host. `tools/build-web.sh` also produces the same `build/web/` output
+  from source.
+- **Android build:** there is no Play Store listing. The APK is built from this
+  repository with Flutter and the Android SDK:
+  `flutter build apk --release --split-per-abi` (the arm64-v8a APK is the one
+  for modern phones). The application ID is `au.basmate.app`; Android bundles
+  ML Kit text recognition so receipt scanning works offline. Check the latest
+  GitHub release for any attached build artifacts.
+- **Companion desktop app:** [OpenAusBAS-Desktop](https://github.com/ThatPikaga/OpenAusBAS)
+  (Python/PySide6) for Windows, macOS and Linux opens the same `.qbs` files and
+  can share the optional Google Drive sync.
+
 <p align="center">
   <img src="assets/branding/icon.png" alt="OpenAusBAS app icon" width="128" height="128" />
 </p>
 
-# OpenAusBAS
-
-[![latest release](https://img.shields.io/github/v/release/ThatPikaga/OpenAusBAS.mobile?label=download&color=0A5A46)](https://github.com/ThatPikaga/OpenAusBAS.mobile/releases/latest)
+[![latest release](https://img.shields.io/github/v/release/ThatPikaga/OpenAusBAS.mobile?label=release&color=0A5A46)](https://github.com/ThatPikaga/OpenAusBAS.mobile/releases/latest)
 [![PWA](https://img.shields.io/badge/PWA-offline--first-blue?logo=pwa)](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps)
 [![Flutter](https://img.shields.io/badge/Flutter-Android_%2B_Web-02569B?logo=flutter&logoColor=white)](https://flutter.dev)
-[![PySide6](https://img.shields.io/badge/Desktop-PySide6-41CD52?logo=qt&logoColor=white)](https://doc.qt.io/qtforpython-6/)
-[![Desktop companion](https://img.shields.io/badge/Desktop-OpenAusBAS--Desktop-1f9d78?logo=qt&logoColor=white)](https://github.com/ThatPikaga/OpenAusBAS)
-[![SQLite](https://img.shields.io/badge/SQLite-WASM_%2B_IndexedDB-003B57?logo=sqlite&logoColor=white)](https://sqlite.org)
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
-> Australian BAS, GST and PAYG bookkeeping that stays on your device. Your books
-> live in a plain SQLite `.qbs` file you own. Local and offline by default — no
-> account, no subscription, no telemetry. The app only talks to the network when
-> you ask it to check for ATO rate updates, or when you tap **Sign in with
-> Google** for optional Google Drive backup/sync. [OpenAusBAS-Desktop](https://github.com/ThatPikaga/OpenAusBAS)
-> is the companion desktop app (PySide6, dark blue & gold icon).
+## What OpenAusBAS is
 
----
+OpenAusBAS is Australian BAS, GST and PAYG bookkeeping for a phone or browser.
+It reads and edits a plain SQLite `.qbs` ledger file that you own, works out the
+BAS labels from your income, expense and wage rows, and keeps everything local
+and offline by default. There is no account, no subscription and no telemetry.
+The app only uses the network when you explicitly check for ATO rate updates or
+when you tap **Sign in with Google** for optional Google Drive backup/sync.
 
-## Install
+The hosted copy is a static GitHub Pages PWA. The Android app is built from the
+same Dart/Flutter source. The desktop companion, OpenAusBAS-Desktop, shares the
+`.qbs` format and the optional cloud-sync protocol.
 
-**Web app (Android and iOS, no store)** — open the hosted PWA:
+### At a glance
 
-**https://thatpikaga.github.io/OpenAusBAS.mobile/**
-
-On Android/Chrome use the menu → **Install app**; on iOS/Safari use
-**Share → Add to Home Screen**. The hosted copy updates automatically on each
-push to `master`, and the app prompts when a newer build is available.
-
-Prefer to host it yourself? Download the release zip, unzip it, and serve the
-folder:
-
-```bash
-unzip OpenAusBAS-0.4.0-web.zip -d openausbas
-cd openausbas
-python3 -m http.server 8080      # then open http://localhost:8080
-```
-
-The folder is plain static files, so it also goes straight onto any host
-(Cloudflare Pages, Netlify, a web server of your own) for a permanent address.
-To install on a phone the page must be served over **HTTPS with a trusted
-certificate** — on a LAN address or an IP the browser will not install it. See
-Hosting under [Setup & Local Development](#setup--local-development).
-
-Then add the app to your home screen:
-
-- **Android / Chrome** — ⋮ menu → **Install app**
-- **iOS / Safari** — **Share** → **Add to Home Screen** (Safari only)
-
-It runs offline after the first visit. The source in this repository is only
-needed if you want to build it yourself — see
-[Setup & Local Development](#setup--local-development).
-
-**New here?** After it opens, tap **See it with demo data** for a full year of
-one person's books — every figure invented, nothing saved over your own file.
-
-**On your computer?** Get the companion desktop app,
-[OpenAusBAS-Desktop](https://github.com/ThatPikaga/OpenAusBAS), for Windows,
-macOS and Linux. It opens the same `.qbs` files and can sync with the phone
-through optional Google Drive backup.
-
----
-
-## Table of Contents
-
-<details>
-<summary>Click to expand</summary>
-
-- [Features](#features)
-- [How to Use](#how-to-use)
-- [Screenshots](#screenshots)
-- [Customisation & Configuration](#customisation--configuration)
-- [Under the Hood](#under-the-hood)
-- [Tech Stack](#tech-stack)
-- [Project Structure](#project-structure)
-- [Setup & Local Development](#setup--local-development)
-- [Offline, PWA & Platform Capabilities](#offline-pwa--platform-capabilities)
-- [Contributing](#contributing)
-- [License](#license)
-
-</details>
-
----
-
-## Features
-
-| Category | Description |
-|----------|-------------|
-| **The BAS itself** | Every ATO label from your transactions — **G1, G2, G3, 1A, 1B, G10, G11, W1–W5, 5A, 5B, 6A, 6B, 1C–1F, 7, 7C, 7D, 8A, 8B, 9** — quarterly and annual, with "you owe / the ATO owes you" as the headline. |
-| **Receipt scanning** | Photo → on-device OCR → merchant, ABN, date, total and GST → suggested category. One review screen, then *Add expense*. The photo is kept against the row. |
-| **Reads real receipts** | `TOTAL INCL GST`, `GST 10% $4.95`, `SUBTOTAL` / `TOTAL EX GST`, `EFTPOS` / `CASH` tender lines, `12/07/26`, `16 JUL 2026`, refunds, and OCR noise (`rn`→`m`, `O`→`0`). |
-| **Categories that match reality** | **164 categories** with GST treatment baked in, a **248-entry merchant knowledge base** and **333 receipt keywords** — and it learns: file Bunnings once and later Bunnings receipts match. |
-| **Validation before you lodge** | Dates outside the year, missing categories, 0% business use, negative amounts, annual-vs-quarters mismatches, an ABN failing the ATO checksum, and GST that isn't total ÷ 11. |
-| **Australian tax treatment** | Cash-basis GST, business-use percentages, capital vs non-capital, GST-free / input-taxed / export, PAYG instalments (T1×T2, T7/T8/T9/T11), fuel tax credits, WET and LCT. |
-| **Automation** | BAS due-date countdown (28 Oct / 28 Feb / 28 Apr / 28 Jul), super dates, tax-invoice reminders over $82.50, duplicate detection with a confirmation prompt and **Add anyway?** choice before saving duplicate income, expenses, wages or categories, recurring bills, instant asset write-off notes. |
-| **Reports** | Profit & loss, GST summary, category breakdown, quarterly comparison, PAYG/super, CSV export for your accountant. |
-| **Category search** | Search the category list as you type when picking a category or managing categories. |
-| **7 themes & 4 UI styles** | **Classic** (default), **Emerald**, **Compact**, **Ocean**, **Sunset**, **Violet** and **High Contrast** themes, plus independent **Rounded** (default), **Flat**, **Sharp** and **Outlined** UI styles, selectable in Settings → Appearance. |
-| **Subtle sound effects** | Soft tap, success and delete chimes — on by default, with a **Sound effects** toggle in Settings. |
-| **Optional Google Drive backup & sync** | Tap **Sign in with Google** to sync your `.qbs` across phone and OpenAusBAS-Desktop through a hidden file in your own Drive. Auto-pulled on open and debounced auto-upload after changes, with conflict backups. Stays local if disconnected. See [`docs/CLOUD_SYNC.md`](docs/CLOUD_SYNC.md). |
-| **Desktop companion** | **[OpenAusBAS-Desktop](https://github.com/ThatPikaga/OpenAusBAS)** (Python, PySide6, dark blue & gold icon) for Windows, macOS and Linux shares the same `.qbs` file format and Sign in with Google cloud sync. |
-| **You own the file** | A SQLite `.qbs` file, snapshotted automatically before the first change. One-tap backups, import and export. |
-| **Works offline** | ML Kit is bundled in the Android app; Tesseract.js is vendored into the web build. No CDN. |
-
----
-
-## How to Use
-
-<details>
-<summary>Scan a receipt</summary>
-
-1. Tap **Scan** on the Records screen (or the camera in the app bar).
-2. Point at the receipt, or pick a screenshot from your photos.
-3. Text is read on the device — ML Kit in the Android app, Tesseract in the
-   browser. Nothing is uploaded.
-4. Check the one screen it shows you, then tap **Add expense**.
-
-No camera handy? Type it in — scanning is an accelerator, not a requirement.
-
-</details>
-
-<details>
-<summary>Read the BAS</summary>
-
-1. Pick the quarter (or the year). Tap any label to see the rows behind it.
-2. **Validation** lists anything that would be rejected or questioned.
-3. Share or copy the summary; the calculator does "what if" numbers.
-
-</details>
-
-<details>
-<summary>Back up</summary>
-
-Export a `.qbs` copy from **Settings → Data**. Browser and app storage can both be
-cleared by the browser, storage pressure, or an uninstall — so keep a copy
-somewhere real. Restore from **Settings → Backups**.
-
-There is also optional Google Drive backup/sync: open **Settings → Cloud
-backup**, tap **Sign in with Google** and choose your Google account to sync
-with OpenAusBAS-Desktop. It stays local if you leave it disconnected — see
-[`docs/CLOUD_SYNC.md`](docs/CLOUD_SYNC.md).
-
-</details>
-
----
+| | |
+|---|---|
+| **BAS** | G1, G2, G3, G10, G11, 1A, 1B, W1–W5, 5A, 5B, 6A, 6B, 1C–1F, 7, 7C, 7D, 8A, 8B and 9, for each quarter or the full year. |
+| **Records** | Income, expenses and wages with search, quarter filters, category search, duplicate confirmation and swipe-to-delete with a backup. |
+| **Receipts** | On-device OCR (ML Kit on Android, Tesseract in the browser), parsing, category suggestions and a review screen before anything is saved. |
+| **Reports** | Income, expenses, wages, super and profit & loss by month, quarter or year, with CSV export. |
+| **Calculator** | A BAS/GST/PAYG scratchpad with what-if fields, workings and copy/share. |
+| **Data** | Real `.qbs` files, automatic timestamped backups, import/export, and data-health checks. |
+| **Tutorial** | A 20-step, chaptered, scrollable guided tour covering every workflow and field, replayable from Settings. |
+| **Look** | System / Light / Dark theme and sound effects; classic layout with rounded cards everywhere. |
+| **Sync** | Optional single-click Google Drive sync through a hidden `openausbas-sync.qbs` file in your own Drive. |
 
 ## Screenshots
 
-Captured from the deployed web/PWA build using the built-in demo data (all
-figures invented). The phone layout defaults to the **Classic** theme with the
-**Rounded** UI style; seven themes, four UI styles and cloud backup are in
-Settings.
+Captured from the web/PWA build with the built-in demo data (all figures are
+invented). The app uses the classic layout with rounded cards and a
+System/Light/Dark appearance setting.
 
 <table>
   <tr>
-    <td width="33%"><img src="docs/screenshots/bas.png" alt="BAS screen with quarterly GST and PAYG figures"><br><sub><b>BAS</b> — quarterly or annual, with payment or refund</sub></td>
-    <td width="33%"><img src="docs/screenshots/records.png" alt="Records screen listing income transactions"><br><sub><b>Records</b> — income, expenses and wages</sub></td>
-    <td width="33%"><img src="docs/screenshots/reports.png" alt="Reports screen with profit and loss"><br><sub><b>Reports</b> — profit &amp; loss, GST and exports</sub></td>
+    <td width="33%"><img src="docs/screenshots/bas.png" alt="BAS screen with quarterly GST and PAYG figures"><br><sub><b>BAS</b> — quarterly or annual payment/refund and label groups</sub></td>
+    <td width="33%"><img src="docs/screenshots/records.png" alt="Records screen listing income transactions"><br><sub><b>Records</b> — income, expenses and wages with search and filters</sub></td>
+    <td width="33%"><img src="docs/screenshots/reports.png" alt="Reports screen with profit and loss"><br><sub><b>Reports</b> — category and P&amp;L tables with CSV export</sub></td>
   </tr>
   <tr>
-    <td width="33%"><img src="docs/screenshots/calculator.png" alt="BAS calculator screen with GST and PAYG fields"><br><sub><b>Calc</b> — GST, PAYG and what-if calculator</sub></td>
-    <td width="33%"><img src="docs/screenshots/categories.png" alt="Categories sheet with search field"><br><sub><b>Categories</b> — search 100+ categories as you type</sub></td>
-    <td width="33%"><img src="docs/screenshots/category-picker.png" alt="Category picker sheet with search field and filtered results"><br><sub><b>Category search</b> — pick expense, income or wage categories fast</sub></td>
+    <td width="33%"><img src="docs/screenshots/calculator.png" alt="BAS scratchpad calculator with GST and PAYG fields"><br><sub><b>Calc</b> — BAS/GST/PAYG scratchpad</sub></td>
+    <td width="33%"><img src="docs/screenshots/categories.png" alt="Categories sheet with search field"><br><sub><b>Categories</b> — search, edit and add categories and employees</sub></td>
+    <td width="33%"><img src="docs/screenshots/category-picker.png" alt="Category picker sheet with search field"><br><sub><b>Category picker</b> — search or create a category while adding a row</sub></td>
   </tr>
   <tr>
-    <td width="33%"><img src="docs/screenshots/settings-appearance.png" alt="Settings screen showing theme and UI style choices and sound effects toggle"><br><sub><b>Settings</b> — 7 themes, 4 UI styles and sound</sub></td>
-    <td width="33%"><img src="docs/screenshots/settings-cloud.png" alt="Settings screen showing optional Google Drive cloud backup controls"><br><sub><b>Cloud backup</b> — optional Google Drive sync with Sign in with Google</sub></td>
-    <td width="33%"><img src="docs/screenshots/emerald.png" alt="BAS screen using the Emerald layout"><br><sub><b>Emerald layout</b> — green &amp; gold with floating navigation</sub></td>
+    <td width="33%"><img src="docs/screenshots/settings-cloud.png" alt="Settings screen showing cloud backup controls"><br><sub><b>Cloud backup</b> — opt-in Google Drive sync with Sign in with Google</sub></td>
+    <td width="33%"><sub>Appearance in Settings is just <b>System / Light / Dark</b> and the <b>Sound effects</b> toggle — no separate layout or UI-style lists.</sub></td>
+    <td width="33%"><sub>Data files, automatic backups, imports and exports live under <b>Settings → Data</b>.</sub></td>
   </tr>
 </table>
 
-The screenshots are reproducible from the web build:
-`bash tools/build-web.sh`, serve `build/web`, and capture at a 393×851 phone
-viewport with the demo data loaded.
+The screenshots are reproducible from the web build: `bash tools/build-web.sh`,
+serve `build/web`, and capture at a 393×851 phone viewport with the demo data
+loaded.
 
-## Customisation & Configuration
+## Features
 
-### 1. ATO rates (`assets/rules.json`)
+### BAS and ATO labels
 
-The "up to date" part of the app — rates by financial year, with ATO source URLs
-recorded beside them:
+- **Sales:** G1 Total sales, G2 Export sales, G3 Other GST-free sales and 1A
+  GST on sales. 1A is the GST inside G1 − G2 − G3, normally one eleventh when
+  sales include GST, or the option-3 instalment amount when selected.
+- **Purchases:** G10 Capital purchases, G11 Non-capital purchases and 1B GST
+  credits, using each expense's business-use percentage.
+- **PAYG withholding:** W1 Total salary and wages, W2 Amounts withheld from
+  W1, W3 Other amounts withheld, W4 Withheld with no ABN quoted and W5 Total
+  withheld (W2 + W3 + W4).
+- **Other labels and extras:** 5A PAYG instalment, 5B credit from PAYG
+  variation, 6A/6B FBT instalment and credit, 1C/1D WET and refund, 1E/1F
+  luxury car tax and refund, 7 deferred company instalment, 7C/7D fuel tax
+  credit over-claim and credit, G21/G23 for GST option 3, and the PAYG
+  instalment method fields T1, T2, T3, T7, T8, T9 and T11.
+- **Totals:** 8A amounts you owe, 8B amounts the ATO owes and 9 payment or
+  refund (8A − 8B; negative means a refund), with a quarter-by-quarter chart and
+  annual reconciliation.
+- **Validation and smart checks:** dates outside the year, missing categories
+  or employees, negative amounts, zero business use, invalid ABN checksums, GST
+  anomalies, repeating bills, missing categories and empty quarters.
+- **Deadlines:** BAS due-date countdown and superannuation reminders based on
+  the ATO calendar.
+
+### Records, categories and receipts
+
+- Income rows store amount, category, GST treatment (GST-free, export or
+  GST-inclusive), date and notes.
+- Expense rows store amount, category, expense type (non-capital, capital,
+  GST-free or input-taxed), business-use percentage, date, notes and an optional
+  receipt photo.
+- Wage rows store employee, gross wage, PAYG withheld and withheld type, super
+  (suggested at the ATO rate and editable), date and notes.
+- **Categories:** 164 Australian income/expense presets with GST treatment,
+  default business-use percentage and notes, plus employee records with a
+  superannuation rate. Renaming a category updates existing rows. Search works
+  in both the category picker and Categories sheet.
+- **Receipt scanning:** camera or photo-library capture, downscaling, OCR,
+  merchant/ABN/date/total/GST parsing, a six-step categoriser (history, merchant
+  base, keywords, known ABNs, amount heuristics, fallback), GST mismatch
+  warnings and a full review screen. The photo is kept with the expense row.
+  Attach, replace or view a receipt later by long-pressing an expense.
+- **Duplicates:** duplicate income, expense, wage or category entries prompt for
+  confirmation before saving.
+
+### Reports, exports and backups
+
+- **Reports:** income, expenses, wages, superannuation and profit & loss, with
+  month, quarter and annual views and GST-inclusive, GST-exclusive or GST-only
+  modes (tax included/excluded/only for wages).
+- **Exports:** BAS summary text, BAS CSV, Records CSV, report CSV and `.qbs`
+  copies through the Android share sheet or browser download.
+- **Files and backups:** multiple `.qbs` data files, multiple worksheets per
+  file, automatic timestamped backups before the first change and before
+  restores, manual backups, one-tap restore with a safety copy, and validated
+  `.qbs` import.
+- **Data health:** annual-versus-quarters check, row warnings, GST checks,
+  superannuation estimate and direct links to offending rows and backups.
+
+### Guided tutorial and help
+
+The first launch opens a **20-step spotlight tour grouped into 12 chapters**:
+
+1. Getting started & worksheets — welcome, BAS home, worksheets/financial years.
+2. Categories & employees — chart of accounts, search, GST defaults, super rates.
+3. Income, expenses & receipts — every field, GST treatments, business use,
+   receipt scanning and review.
+4. Wages & super — PAYG withheld, withheld type, super suggestion and W1–W5.
+5. BAS labels & lodging — G1/G2/G3/G10/G11/1A/1B, W1–W5, 5A/5B/6A/6B/1C–1F,
+   7/7C/7D, 8A/8B/9, extras, PAYG instalment method, sharing warnings and the
+   lodging disclaimer.
+6. Data health — checks, warnings and backup link.
+7. Reports & exports — report kinds, periods, GST modes, CSV and `.qbs` sharing.
+8. Calculator — GST/PAYG scratchpad fields, option 3, extras and workings.
+9. Records — tabs, search, filters, grouped rows, editing, deleting, receipt
+   long-press actions and CSV export.
+10. Cloud sync & backups — data files, automatic backups, restore/import and
+    optional Google Drive sync/conflicts.
+11. Settings & updates — worksheet card, appearance, ATO rates, browser install,
+    About, replay and web update prompt.
+12. All set — recap and where to replay the tour.
+
+Each card shows the chapter and step progress, scrolls on a phone, keeps
+Back / Skip / Next / Done controls fixed, and exposes accessible Semantics.
+Completing or skipping saves `tutorialSeen` and waits for the file system flush
+before closing, so the tour only auto-shows once across reloads and installed
+PWA restarts. Replay it any time from **Settings → Tutorial**.
+
+### Appearance and sound
+
+Settings → Appearance contains only:
+
+- **System / Light / Dark** — follows the device or forces light or dark.
+- **Sound effects** — subtle tap, success and delete sounds.
+
+The classic layout and rounded card/button style are used everywhere. Older
+versions stored `layout` and `uiStyle` values in `config.json`; those keys are
+ignored on load and removed on the next save, so nobody can be stranded in an
+unreachable old theme.
+
+### Optional Google Drive backup and sync
+
+Cloud backup is off by default. Open **Settings → Cloud backup**, tap **Sign in
+with Google**, choose your Google account and allow Drive app-data access. No
+OpenAusBAS server or account sits in the middle.
+
+- **Same account and OAuth project as desktop:** connect OpenAusBAS on the phone
+  and OpenAusBAS-Desktop with the same Google account and an OAuth client from
+  the same Google Cloud project.
+- **Hidden shared file:** both apps use one file named `openausbas-sync.qbs`
+  (`application/octet-stream`) in Google Drive's private `appDataFolder`, which
+  does not clutter normal Drive files and is not visible to other Drive apps.
+- **Behaviour:** Auto sync pulls on open and uploads a consistent SQLite
+  snapshot shortly after edits; **Sync now** runs a full check; **Disconnect**
+  clears the local token and stops sync without touching local books.
+- **Conflicts:** if both sides changed since the last sync, both are kept. The
+  losing copy is saved in the app's backups folder as a timestamped
+  `openausbas-conflict-*.qbs` or `openausbas-remote-conflict-*.qbs` file, and
+  downloads are validated before replacing local data.
+- **Credentials:** the OAuth client is app-owned and configured at build time
+  through `assets/google_auth.json` (`web_client_id`) or
+  `--dart-define=GOOGLE_OAUTH_CLIENT_ID=...`. The old manual Client ID field is
+  gone from Settings.
+- **Publisher setup:** create a Google Cloud project, enable **Google Drive
+  API** and **People API** (mobile Google Sign-In reads the signed-in profile
+  and email; without People API it fails with 403 `PERMISSION_DENIED` /
+  `SERVICE_DISABLED`), configure the OAuth consent screen with scopes
+  `drive.appdata`, `userinfo.email` and `openid`, and add **Test users** while
+  the consent screen is in Testing mode (testing tokens may expire after about
+  seven days; publishing the app avoids weekly sign-outs). Create Android
+  (`au.basmate.app` + signing SHA-1), Web (exact JavaScript origins and redirect
+  URIs including the GitHub Pages origin) and Desktop (loopback) clients as
+  needed.
+
+Full publisher and troubleshooting steps are in
+[`docs/CLOUD_SYNC.md`](docs/CLOUD_SYNC.md).
+
+## Data and privacy
+
+- **Local by default:** books stay in SQLite `.qbs` files on Android and in
+  SQLite-WASM over IndexedDB in the browser. There is no OpenAusBAS account,
+  server-side copy or analytics.
+- **Network use:** the app only contacts the network when you press **Check for
+  updates** on the ATO rates card, when you tap **Sign in with Google** for
+  cloud backup, or when the hosted web build fetches its own `version.json` to
+  show the **New version available** prompt.
+- **Clearing storage:** clearing browser site data, clearing app storage or
+  uninstalling the browser/app removes local books. Keep `.qbs` copies in
+  **Settings → Data** and use **Back up now** / **Share a copy of this file**.
+- **Receipt photos:** OCR runs on the device (ML Kit bundled in Android,
+  Tesseract assets bundled in the web build). Photos stay in the local `.qbs`
+  unless you export or sync it.
+- **Not tax advice, does not lodge:** OpenAusBAS calculates figures from your
+  ledger and applies published ATO rules. It does not submit a BAS or give tax
+  advice. Check every figure against the ATO or your accountant.
+
+## ATO rates data source
+
+Rates live in `assets/rules.json` and are bundled with every build. A user
+override can live in the app's private `rules.json` next to the ledger. The
+**ATO rates** card in Settings shows GST and super rates by financial year, the
+`checked_on` date, and a **Check for updates** button that fetches
+`https://raw.githubusercontent.com/ThatPikaga/OpenAusBAS/master/rules.json` only
+when you ask.
 
 ```json
 {
@@ -195,326 +262,127 @@ recorded beside them:
 }
 ```
 
-Set `gst_rate` to `0.0` for a GST-free business, or add the next financial year.
-No code change needed.
+Set `gst_rate` to `0.0` for a GST-free business or add the next financial year.
+Each rate should cite its ATO source in the same commit when updated.
 
-### 2. Categories, merchants and keywords (`lib/data/au_categories.dart`)
+## Local hosting and GitHub Pages
 
-Grouped `PresetCategory` lists (`_motorVehicle`, `_occupancy`, `_assets`, …)
-flattened into `auPresetCategories`, plus two lookup maps:
+### Automatic GitHub Pages deployment
 
-```dart
-const Map<String, String> auMerchantCategories = { /* 248 merchants */ };
-const Map<String, String> auCategoryKeywords   = { /* 333 keywords  */ };
+The hosted PWA at **https://thatpikaga.github.io/OpenAusBAS.mobile/** is built
+and deployed by `.github/workflows/pages.yml` on every push to `master` (or a
+manual workflow dispatch). The workflow runs
+`BASE_HREF=/OpenAusBAS.mobile/ bash tools/build-web.sh`, uploads `build/web`
+and deploys to Pages. `version.json` is written from `pubspec.yaml` so running
+installs can detect a newer deployment and show the update prompt.
+
+### Host it yourself
+
+```bash
+bash tools/build-web.sh        # build/web/
+python3 tools/serve.py --check # PASS/FAIL sanity table
+python3 tools/serve.py         # HTTPS :8443 with QR code + local CA help
 ```
 
-Add a `PresetCategory('Name', gstTreatment, note: '…')` to the right group and an
-entry to each map. The GST treatment is what drives 1A/1B credits, so keep it
-right.
+`tools/serve.py` is a dependency-free Python static server for your home LAN
+with a generated local certificate authority, HTTP mode, headers and caching
+suited to the service worker. Paths with spaces are supported, and
+`FLUTTER=/path/to/flutter/bin/flutter bash tools/build-web.sh` overrides the
+Flutter binary. To deploy under a sub-path, pass `BASE_HREF=/your/path/`.
 
-### 3. Receipt photo size and quality (`lib/receipts/capture.dart`)
+Plain static hosts (Cloudflare Pages, Netlify, Vercel, nginx, GitHub Pages) work
+because all asset paths are relative and the app ships its own service worker
+and bundled CanvasKit/SQLite WASM/Tesseract assets with no CDN dependency. For
+phone installation the site must be served over HTTPS with a trusted
+certificate. See [`docs/WEB.md`](docs/WEB.md) and
+[`docs/HOSTING.md`](docs/HOSTING.md) for the full hosting, certificate, caching,
+service-worker and troubleshooting guides.
 
-```dart
-const int kReceiptImageMaxEdge = 1600;  // longest edge, in pixels
-const int kReceiptJpegQuality  = 80;    // baseline JPEG re-encode
-```
+The hosted PWA also detects new deployments through `version.json`. When a newer
+build is available it shows **New version available** with Later / Update;
+updating activates the new service worker, clears stale caches and reloads.
 
-### 4. The OCR engine (chosen at compile time)
-
-| Platform | Engine | File |
-|----------|--------|------|
-| Android | Google ML Kit Text Recognition v2 (bundled, offline) | `ocr_android.dart` |
-| Web | Tesseract.js 6.0.1 in a Web Worker (vendored) | `ocr_web.dart` |
-| Desktop / tests | Honest no-op that reports "unavailable" | `ocr_fallback.dart` |
-
-Versions, sizes and regeneration commands: [`web/tesseract/README.md`](web/tesseract/README.md).
-
-### 5. Demo data (`lib/data/demo_data.dart`)
-
-The "See it with demo data" file is built by `DemoData.build` — one sole trader's
-year: mortgage interest, rates, water, power, groceries, fuel, one work trip. Edit
-the category tables and the month loop to change the story.
-
-### 6. Branding
-
-`web/manifest.json` (name, theme `#0A5A46`, shortcuts), `web/icons/` (`Icon-192/512`
-plus maskable), `assets/branding/icon.png` (launcher), `web/index.html` (loader).
-The launcher icon is a gold kangaroo head with Southern Cross stars on a deep
-blue-teal rounded square, shared with the OpenAusBAS-Desktop companion.
-
-### 7. Cloud backup/sync (`docs/CLOUD_SYNC.md`)
-
-Off by default. Open **Settings → Cloud backup** and tap **Sign in with
-Google**, then choose your Google account and allow Drive app-data access.
-OpenAusBAS uses an app-owned OAuth client configured at build time (bundled
-`assets/google_auth.json` or `--dart-define=GOOGLE_OAUTH_CLIENT_ID=...`), so
-there is nothing to paste into Settings. There is no OpenAusBAS server or
-account: your `.qbs` file syncs through your own Google Drive. See
-[`docs/CLOUD_SYNC.md`](docs/CLOUD_SYNC.md) for the one-time publisher setup,
-privacy notes and troubleshooting.
-
----
-
-## Under the Hood
-
-<details>
-<summary>One OCR interface, three implementations</summary>
-
-`lib/receipts/ocr/ocr.dart` is the whole story:
-
-```dart
-export 'ocr_fallback.dart'
-    if (dart.library.io) 'ocr_android.dart'
-    if (dart.library.js_interop) 'ocr_web.dart';
-```
-
-Dart can't tell Android from a Linux desktop at compile time (both have
-`dart:library.io`), so desktop resolves to the Android implementation and reports
-`receiptOcrAvailable == false` at runtime. An async getter decides whether the
-scan button appears. Both real engines share `normaliseOcrText` from
-`ocr_fallback.dart`, so text cleanup is identical and testable in a VM.
-
-Photos are downscaled and re-encoded, but not contrast-stretched or gamma-
-corrected: a full-resolution still is a far better OCR input than a video frame,
-and ML Kit handles faint thermal print well on Android.
-
-</details>
-
-<details>
-<summary>ABN validation — the ATO modulus 89</summary>
-
-Subtract 1 from the first digit, weight each, and the sum must divide by 89:
-
-```dart
-const weights = [10, 1, 3, 5, 7, 9, 11, 13, 15, 17, 19];
-
-nums[0] -= 1;
-sum = Σ nums[i] × weights[i];
-valid ⇔ sum % 89 == 0;
-```
-
-An eleven-digit number that fails this is OCR noise, not an ABN — so it is
-dropped rather than filed as a supplier.
-
-</details>
-
-<details>
-<summary>Total and GST reconciliation</summary>
-
-- **Total anchors** — `TOTAL`, `AMOUNT DUE`, `BALANCE`. `SUBTOTAL` is used only
-  when no total exists, and that lowers confidence with a warning.
-- **GST as a cross-check** — a printed `GST 10% $4.95` is compared with
-  `total ÷ 11`; a mismatch is reported rather than silently claiming the credit.
-- **`incl` vs `ex`** — "TOTAL EX GST" and "TOTAL INCL GST" are read differently.
-- **Refunds** keep their negative sign. **Tender lines** (`EFTPOS`, `CASH`,
-  `CHANGE`) are stripped so a $50 note never becomes the total.
-
-</details>
-
-<details>
-<summary>Dates, and the future-date guard</summary>
-
-```regex
-\d{1,2}/\d{1,2}/\d{2,4}        // 12/07/26, 12/07/2026
-\d{1,2}\s+[A-Z]{3,9}\s+\d{4}   // 16 JUL 2026
-\d{4}-\d{2}-\d{2}              // ISO
-```
-
-`parseReceiptDate` is time-independent, so it stays deterministic and testable.
-The future check lives in `parseReceipt`, which *does* know the time: receipts
-print expiry dates too, and a "purchase" dated next year is dropped with a
-warning.
-
-</details>
-
-<details>
-<summary>The categoriser ladder</summary>
-
-Six sources in descending priority, each carrying a `reason` you can read:
-
-1. **Your history** for the same merchant — this is what makes it learn.
-2. An **exact merchant** match in the 248-entry base.
-3. **Keyword hits** (333) across merchant name *and* receipt text.
-4. A small table of **well-known ABNs**.
-5. **Amount heuristics**.
-6. An "Uncategorised" fallback offering the best keyword alternatives.
-
-It never writes to a worksheet — it prefills the editor and lets you confirm.
-Confirming keeps the reason string, which is how the next receipt from the same
-shop gets recognised.
-
-</details>
-
-<details>
-<summary>One database, two platforms</summary>
-
-The same `QbsDatabase` code runs on both: bundled SQLite over real files on
-Android, SQLite compiled to WebAssembly over IndexedDB in the browser — a genuine
-SQLite file either way, not JSON in localStorage. Everything sits behind
-`lib/data/platform/`. Backups are `VACUUM INTO` snapshots.
-
-</details>
-
-<details>
-<summary>The service worker (`web/sw.js`)</summary>
-
-Flutter is built with `--pwa-strategy=none`, so this one hand-written worker owns
-caching (`flutter_bootstrap.js` passes `serviceWorkerSettings: null` so Flutter
-never registers its own):
-
-| Request | Strategy |
-|---------|----------|
-| `install` | Best-effort precache of the shell; 404s ignored, because hashed asset names exist only after the build |
-| Navigation | **Network-first** → cached `index.html`, so a redeploy is picked up and offline still works |
-| Static assets | **Cache-first**: `canvaskit/`, `assets/`, fonts, Tesseract |
-| Stable-named entrypoints (`main.dart.js`, `sqlite3.wasm`, OCR engine) | **Stale-while-revalidate** — they change on upgrade but can't be content-hashed |
-| Never cached | `sw.js` itself, non-GET, cross-origin |
-
-`tools/test-sw.mjs` asserts this contract in Node, with no browser.
-
-</details>
-
----
-
-## Tech Stack
-
-| Technology | Purpose |
-|------------|---------|
-| **Flutter / Dart 3.14** | One codebase for the Android app and the web build |
-| **PySide6 (Qt for Python)** | OpenAusBAS-Desktop companion app for Windows, macOS and Linux |
-| **Google ML Kit (Text Recognition v2)** | On-device OCR on Android, model bundled in the APK |
-| **Tesseract.js 6.0.1 + core 6.1.2** | OCR in the browser via WebAssembly, self-hosted |
-| **SQLite + SQLite WASM** | The `.qbs` ledger: real files on Android, WASM over IndexedDB on the web |
-| **Service Worker + Cache API** | Offline-first caching, hand-written (no Workbox) |
-| **Google Drive API (`drive.appdata`) + OAuth** | Optional cloud backup/sync with OpenAusBAS-Desktop via Sign in with Google |
-| **Flutter web + CanvasKit (bundled)** | The app in the browser, no CDN |
-| **`python3` stdlib `tools/serve.py`** | Dependency-free HTTPS/HTTP server with a local CA |
-| **`flutter_test` + CDP headless Chrome** | 218 unit/widget tests, plus real-browser and SW checks |
-
----
-
-## Project Structure
-
-<details>
-<summary>Expand to view</summary>
-
-```text
-lib/
-  core/                 BAS maths, money, ATO rules, automation (pure Dart)
-  services/             sound effects, Google Drive cloud sync (Flutter)
-  data/
-    qbs_database.dart   .qbs SQLite read/write
-    au_categories.dart  164 categories, 248 merchants, 333 keywords
-    demo_data.dart      the "See it with demo data" year (John Doe)
-    platform/           dart:io on native, SQLite WASM + IndexedDB on web
-  receipts/
-    capture.dart        camera / photo library, downscale, JPEG re-encode
-    ocr/                ocr.dart picks ML Kit or Tesseract at compile time
-    receipt_parser.dart TOTAL/GST/ABN/date extraction (never throws)
-    categoriser.dart    the six-step suggestion ladder
-  ui/                   screens, theme, widgets
-assets/
-  rules.json            ATO rates - the file you edit each July
-  branding/             launcher icon + foreground layer
-  fonts/Manrope-Variable.ttf
-web/                    PWA shell, copied verbatim into build/web/
-  index.html            branded loader + error panel, SW registration
-  manifest.json         installable manifest, icons, shortcuts
-  sw.js                 the only service worker
-  sqlite3.wasm          SQLite compiled to WebAssembly
-  tesseract/            vendored Tesseract.js, WASM cores, eng.traineddata.gz
-tools/
-  build-web.sh          one-command Flutter web build
-  serve.py              HTTPS/HTTP server, local CA, --check
-  test-web.sh           the web/PWA verification suite
-  test-sw.mjs           service-worker contract tests (Node)
-  cdp_check.mjs         headless Chrome: load, console, errors, screenshot
-docs/                   WEB.md, HOSTING.md, CLOUD_SYNC.md, screenshots/
-                        CLOUD_SYNC.md (Google Drive backup/sync setup)
-test/                   9 files - BAS maths, database, parser, OCR, UI
-```
-
-</details>
-
----
-
-## Setup & Local Development
+## Build and test
 
 ```bash
 git clone https://github.com/ThatPikaga/OpenAusBAS.mobile.git
 cd OpenAusBAS.mobile
 flutter pub get
-flutter test                    # 218 tests
-flutter analyze                 # clean
+flutter analyze
+flutter test
+bash tools/test-web.sh
+bash tools/build-web.sh
+BASE_HREF=/OpenAusBAS.mobile/ bash tools/build-web.sh
 ```
 
-Needs the Flutter SDK (Dart 3.14+); the Android SDK only for the APK. `python3`
-for the server, `node` for the web tests, `openssl` for the CA.
+Requirements: Flutter SDK with Dart 3.14+ (the Pages workflow uses Flutter
+3.50.4), Android SDK for APKs, plus `python3`, `node` and `openssl` for the web
+verification and local HTTPS server. Useful extras:
 
 ```bash
-bash tools/build-web.sh         # -> build/web
-python3 tools/serve.py --check  # PASS/FAIL table on the build
-bash tools/test-web.sh          # SW contract, manifest, icons, Tesseract, TLS
-python3 tools/serve.py          # HTTPS :8443 + QR code
+flutter build apk --release --split-per-abi
+python3 tools/serve.py --check
+node tools/test-sw.mjs
+node tools/cdp_check.mjs http://localhost:8080/ /tmp/shot.png
 ```
 
-For the Android app: `flutter build apk --release --split-per-abi` — the arm64
-APK is the one for modern phones.
+Project map:
 
-### Hosting
+```text
+lib/
+  core/                 BAS/GST/PAYG maths, money, rules, automation, reports
+  data/                 SQLite .qbs database, categories, demo data, platform FS
+  receipts/             capture, OCR adapters, parser, categoriser, models
+  services/             sound, Google Drive sync, web update helpers
+  ui/                   screens, theme, tutorial overlay, widgets
+assets/                 rules.json, branding, fonts, sounds, OAuth template
+web/                    PWA shell, manifest, service worker, sqlite3.wasm, OCR
+tools/                  build-web.sh, test-web.sh, test-sw.mjs, serve.py
+docs/                   WEB.md, HOSTING.md, CLOUD_SYNC.md, screenshots
+test/                   unit and widget tests
+```
 
-The public copy is deployed to **GitHub Pages** automatically by
-`.github/workflows/pages.yml` on every push to `master`:
+## Troubleshooting
 
-**https://thatpikaga.github.io/OpenAusBAS.mobile/**
+| Symptom | What to try |
+| --- | --- |
+| The tutorial keeps showing every launch | Make sure you are on 0.5.0+; completing or skipping now waits for the config flush. If an old build lost the flag, complete/skip once on the new build or clear the site/app data and restore a backup. |
+| Hosted PWA still shows an old version | Accept **New version available** with Update, or close and reopen the installed app. The shell is `no-store`; `version.json` is checked on launch, resume and periodically. |
+| Blank screen / "OpenAusBAS could not start" on a local server | Check `python3 tools/serve.py` is running and the phone is on the same Wi-Fi; run `python3 tools/serve.py --check`; reload. |
+| Phone cannot reach the local server | Use the LAN `https://192.168.x.x:8443/` address or QR code, not `localhost`; check Wi-Fi/firewall/AP isolation and port 8443. |
+| Certificate warning on every visit | Install `certs/bas-mate-ca.crt` on Android, or install the profile and enable full trust on iOS; see `docs/WEB.md` section 6. |
+| Install prompt never appears | Use HTTPS with a trusted cert, load the page once fully, then reload. iOS installs only from Safari via Share → Add to Home Screen. |
+| Camera does not open for receipts | Allow camera permission for the site; use HTTPS rather than plain HTTP on a LAN address. |
+| Receipt OCR is slow or wrong | Use good light, crop to the receipt, or type the expense by hand; OCR runs entirely on the device. |
+| `sqlite3.wasm` missing warning | Place the sqlite3.dart release matching `pubspec.lock` in `web/sqlite3.wasm` and rebuild. The built app cannot open a browser database without it. |
+| Data disappeared after clearing browser/app data | Browser storage was wiped. Restore the latest `.qbs` with **Settings → Data → Import a .qbs file**. |
+| Google Sign-In says not configured | The build has no OAuth client ID. Fill `assets/google_auth.json` or build with `GOOGLE_OAUTH_CLIENT_ID=...`; see `docs/CLOUD_SYNC.md`. |
+| Google sign-in 403 / `PERMISSION_DENIED` | Enable **People API** and **Google Drive API** in the same Cloud project; add the account as a Test user or publish the consent screen. |
+| `redirect_uri_mismatch` on web | Add the exact origin (scheme, host, port) to Authorised JavaScript origins and the same URL with `/` to Authorised redirect URIs. |
+| Sync asks to reconnect weekly | The OAuth consent screen is in Testing mode; add the account as a Test user or publish the app. |
+| A conflict backup appeared | Both local and remote changed between syncs; nothing is lost. Open the timestamped `openausbas-conflict-*.qbs` in Backups and import the version you want. |
+| Phone and desktop don't share data | Both must use the same Google account (and normally the same OAuth project/client). Check the connected email in each app. |
+| Phone app and web app have different books | Android and the browser keep separate local databases. Move a `.qbs` file between them or connect both to Google Drive sync. |
 
-The workflow builds with `BASE_HREF=/OpenAusBAS.mobile/`, publishes
-`build/web`, and writes `version.json` (from `pubspec.yaml`) so running
-installs can detect newer builds. You can also upload `build/web` as-is to
-Cloudflare Pages, Netlify, Vercel or any web server; all paths are relative, so
-a sub-path deployment works (pass `BASE_HREF=/your/path/` to
-`tools/build-web.sh`).
+More detail: [`docs/WEB.md`](docs/WEB.md), [`docs/HOSTING.md`](docs/HOSTING.md),
+[`docs/CLOUD_SYNC.md`](docs/CLOUD_SYNC.md).
 
-For a temporary link to share an install window, `cloudflared tunnel --url
-http://127.0.0.1:8080` gives a publicly trusted certificate, which iOS and
-Android require for install and service-worker registration. The URL is
-ephemeral, and the app keeps working offline once installed.
+## Version
 
----
+Current version: **0.5.0+5**. See [`CHANGELOG.md`](CHANGELOG.md) for the release
+history.
 
-## Offline, PWA & Platform Capabilities
+## Contributing and license
 
-| Platform | Support |
-|----------|---------|
-| **Android (APK)** | Bundled ML Kit — OCR works in airplane mode, first run included. |
-| **Android (PWA)** | Chrome generates a WebAPK: own icon and splash screen. |
-| **iOS (PWA only)** | Safari → **Share → Add to Home Screen**; `apple-mobile-web-app-*` meta tags hide Safari UI and respect safe-area insets. No native iOS build. |
-| **Linux desktop** | `linux/` compiles for development; OCR reports unavailable rather than failing silently. The full desktop companion is **OpenAusBAS-Desktop** (PySide6). |
-| **Offline** | Cache-first service worker after the first visit; ledger persists in SQLite (files on Android, WASM + IndexedDB on web). Optional Google Drive sync stays off until you tap **Sign in with Google**. |
-| **Browsers** | Android — Chrome, Samsung Internet, Edge (install prompt supported). iOS — Safari only for installation. Desktop — Chrome, for device emulation. |
-
----
-
-## Contributing
-
-1. Fork the repository.
-2. Create your branch (`git checkout -b feature/AmazingFeature`).
-3. Keep the layering: `lib/core/` stays pure Dart (no Flutter, no `dart:io`),
-   platform code stays behind `lib/data/platform/`, and the parser must never
+1. Fork the repository and branch from `master`.
+2. Keep layering: `lib/core/` stays pure Dart (no Flutter or `dart:io`), platform
+   code stays behind `lib/data/platform/`, and the receipt parser must never
    throw on bad input.
-4. Run `flutter test`, `flutter analyze` and `bash tools/test-web.sh`.
-5. Open a Pull Request.
+3. Run `flutter analyze`, `flutter test` and `bash tools/test-web.sh`.
+4. Open a pull request explaining the change; if you update a rate in
+   `assets/rules.json`, cite the ATO source.
 
-Tax figures change. If you update a rate in `assets/rules.json`, cite the ATO
-source in the same commit.
-
----
-
-## License
-
-Distributed under the MIT License. See the [LICENSE](LICENSE) file for details.
-
----
+MIT licensed — see [`LICENSE`](LICENSE).
 
 > Not tax advice, and it does not lodge anything. Check every figure against the
 > ATO or your accountant.

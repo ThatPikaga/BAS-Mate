@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -92,7 +93,22 @@ Uint8List _createQbs(AppPaths paths, String path, String businessName) {
   return paths.fs.readBytes(path);
 }
 
+/// Memory filesystem whose flush stays pending until the test releases it,
+/// mirroring the browser's queued IndexedDB writes.
+class _DelayedFlushFs extends MemoryFs {
+  final Completer<void> gate = Completer<void>();
+  int flushCalls = 0;
+
+  @override
+  Future<void> flush() {
+    flushCalls++;
+    return gate.future;
+  }
+}
+
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   late Directory tmp;
   late AppPaths paths;
   late FakeDrive drive;
@@ -339,12 +355,12 @@ void main() {
   });
 
   group('AppConfig', () {
-    test('defaults and round-trips layout, sound and cloud fields', () async {
+    test('defaults and round-trips sound and cloud fields', () async {
       final fs = MemoryFs();
       final configPaths = AppPaths(fs)..ensureDirs();
       final defaults = await AppConfig.load(configPaths);
       expect(defaults.soundEffects, isTrue);
-      expect(defaults.layout, AppLayout.classic.key);
+      expect(defaults.tutorialSeen, isFalse);
       expect(defaults.cloudAutoSync, isTrue);
       expect(defaults.googleClientId, '');
       expect(defaults.cloudConnected, isFalse);
@@ -354,7 +370,7 @@ void main() {
 
       defaults
         ..soundEffects = false
-        ..layout = AppLayout.compact.key
+        ..tutorialSeen = true
         ..cloudAutoSync = false
         ..googleClientId = 'client-id'
         ..cloudConnected = true
@@ -364,7 +380,7 @@ void main() {
       await defaults.save(configPaths);
       final loaded = await AppConfig.load(configPaths);
       expect(loaded.soundEffects, isFalse);
-      expect(loaded.layout, 'compact');
+      expect(loaded.tutorialSeen, isTrue);
       expect(loaded.cloudAutoSync, isFalse);
       expect(loaded.googleClientId, 'client-id');
       expect(loaded.cloudConnected, isTrue);
@@ -373,32 +389,72 @@ void main() {
       expect(loaded.cloudLastSyncAt, '2025-01-02T03:05:00.000Z');
     });
 
-    test('old config files load with new defaults', () async {
+    test('old config files load with new defaults and ignore layout keys', () async {
       final fs = MemoryFs();
       final configPaths = AppPaths(fs)..ensureDirs();
       fs.writeString(
         configPaths.configFile,
-        '{"themeMode":"dark","lastQuarter":2,"onboardingComplete":true}',
+        '{"themeMode":"dark","lastQuarter":2,"onboardingComplete":true,'
+        '"layout":"sunset","uiStyle":"sharp"}',
       );
       final loaded = await AppConfig.load(configPaths);
       expect(loaded.themeMode, 'dark');
       expect(loaded.lastQuarter, 2);
       expect(loaded.soundEffects, isTrue);
-      expect(loaded.layout, 'classic');
       expect(loaded.cloudAutoSync, isTrue);
       expect(loaded.cloudConnected, isFalse);
+      await loaded.save(configPaths);
+      final raw = fs.readString(configPaths.configFile);
+      expect(raw.contains('"layout"'), isFalse);
+      expect(raw.contains('"uiStyle"'), isFalse);
     });
 
-    test('layout keys and unknown fallback', () {
-      expect(appLayoutFromKey('emerald'), AppLayout.emerald);
-      expect(appLayoutFromKey('compact'), AppLayout.compact);
-      expect(appLayoutFromKey(null), AppLayout.classic);
-      expect(appLayoutFromKey('weird'), AppLayout.classic);
-      for (final layout in AppLayout.values) {
-        expect(layout.key, isNotEmpty);
-        expect(layout.label, isNotEmpty);
-        expect(layout.description, isNotEmpty);
-      }
+    test('web-style save awaits flush and tutorialSeen survives reload', () async {
+      final fs = _DelayedFlushFs();
+      final configPaths = AppPaths(fs)..ensureDirs();
+      final config = AppConfig()..tutorialSeen = true;
+      var saveCompleted = false;
+      final pending = config.save(configPaths).then((_) {
+        saveCompleted = true;
+      });
+
+      await Future<void>.delayed(Duration.zero);
+      expect(fs.flushCalls, 1);
+      expect(saveCompleted, isFalse, reason: 'save must wait for fs.flush()');
+
+      fs.gate.complete();
+      await pending;
+      expect(saveCompleted, isTrue);
+
+      // Simulated full page reload / PWA restart.
+      final reloaded = await AppConfig.load(AppPaths(fs));
+      expect(reloaded.tutorialSeen, isTrue);
+    });
+
+    test('markTutorialSeen waits for flush and survives a simulated reload', () async {
+      final fs = _DelayedFlushFs();
+      final configPaths = AppPaths(fs)..ensureDirs();
+      final controller = AppController(configPaths);
+      await controller.init();
+      addTearDown(controller.dispose);
+
+      var marked = false;
+      final pending = controller.markTutorialSeen().then((_) {
+        marked = true;
+      });
+      await Future<void>.delayed(Duration.zero);
+      expect(fs.flushCalls, 1);
+      expect(marked, isFalse);
+
+      fs.gate.complete();
+      await pending;
+      expect(marked, isTrue);
+      expect(controller.tutorialSeen, isTrue);
+
+      final reloadedController = AppController(AppPaths(fs));
+      await reloadedController.init();
+      addTearDown(reloadedController.dispose);
+      expect(reloadedController.tutorialSeen, isTrue);
     });
   });
 

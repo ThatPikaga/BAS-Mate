@@ -82,32 +82,19 @@ class AppController extends ChangeNotifier {
     _ => ThemeMode.system,
   };
 
-  // ---- layout / sound --------------------------------------------------
-  AppLayout get layout => appLayoutFromKey(config.layout);
-
-  void setLayout(AppLayout layout) {
-    config.layout = layout.key;
-    unawaited(config.save(paths));
-    notifyListeners();
-  }
-
-  UiStyle get uiStyle => uiStyleFromKey(config.uiStyle);
-
-  void setUiStyle(UiStyle style) {
-    config.uiStyle = style.key;
-    unawaited(config.save(paths));
-    notifyListeners();
-  }
-
+  // ---- sound & tutorial ------------------------------------------------
   /// Whether the first-launch guided tour has been completed or skipped.
   bool get tutorialSeen => config.tutorialSeen;
 
   /// Remember that the tour has been seen, so it only auto-shows once.
-  void markTutorialSeen() {
+  ///
+  /// Awaits the preference save (including the web VFS flush) so callers can
+  /// keep the tutorial visible until the flag is durable across reloads.
+  Future<void> markTutorialSeen() async {
     if (config.tutorialSeen) return;
     config.tutorialSeen = true;
-    unawaited(config.save(paths));
     notifyListeners();
+    await config.save(paths);
   }
 
   bool get soundEffectsEnabled => config.soundEffects;

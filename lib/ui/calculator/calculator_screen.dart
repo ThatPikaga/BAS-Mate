@@ -158,7 +158,7 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
           const SizedBox(width: 10),
           Expanded(
             child: Text(
-              'A QuickBAS-style calculator. Nothing here changes your .qbs file. '
+              'A BAS/GST/PAYG scratchpad. Nothing here changes your .qbs file. '
               'Use “Load from worksheet” to start from the current period.',
               style: context.text.bodySmall!.copyWith(fontSize: 12),
             ),

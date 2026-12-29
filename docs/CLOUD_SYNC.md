@@ -198,8 +198,9 @@ the old Client ID field has been removed from Settings.
 - **Debounced auto upload after changes:** after you add/edit/delete
   transactions or categories, save extras, attach receipts, create/import a
   worksheet, or import/restore a file, the app waits briefly (about 1–1.5
-  seconds) and uploads a consistent SQLite snapshot. Changing theme, layout or
-  the selected quarter does not trigger an upload.
+  seconds) and uploads a consistent SQLite snapshot. Changing theme,
+  appearance, sound effects, tutorial progress or the selected quarter does not
+  trigger an upload.
 - **Manual sync:** **Sync now** runs a full check (pull if remote changed,
   push if local changed) at any time.
 - **No changes:** if neither side changed since the last sync, the check is a

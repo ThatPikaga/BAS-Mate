@@ -150,7 +150,7 @@ prompt.
 
 | Path | `Cache-Control` | Notes |
 | --- | --- | --- |
-| `sw.js`, `index.html`, `manifest.json`, `flutter_bootstrap.js` | `no-store` | Always revalidate: these point at the current build. |
+| `sw.js`, `index.html`, `manifest.json`, `flutter_bootstrap.js`, `version.json` | `no-store` | Always revalidate: these point at the current build. `version.json` drives the in-app **New version available** prompt on the hosted PWA. |
 | `flutter.js` | `no-cache` | Revalidate. |
 | `main.dart.<hash>.js`, `assets/<name>.<hash>.*` | `public, max-age=31536000, immutable` | Only for Flutter `--web-content-hash` names (8+ hex chars). |
 | everything else (`sqlite3.wasm`, `tesseract/*`, canvaskit, icons) | `public, max-age=3600` | Canvaskit is *not* hashed with `--no-web-resources-cdn`, so it must not be immutable. |
@@ -237,6 +237,10 @@ start fresh.
 - Backups are the `.qbs` file: Settings → Data → "Share a copy of this file"
   (download on the web build) or "Back up now" for an in-app snapshot. The same
   `.qbs` imports into the Android app.
+- Preferences such as the saved theme, worksheet and `tutorialSeen` flag live in
+  `config.json` in the same virtual file system. Saves await `fs.flush()`, so the
+  tutorial does not reappear after a reload or installed-PWA restart; clearing
+  site data also clears that preference and the books.
 - Storage quotas: typically hundreds of MB per origin; a `.qbs` for a small
   business is a few MB at most, but receipt photos are the thing that grows.
   Keep those out of the database if you can (the volume/permission differences

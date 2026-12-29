@@ -98,7 +98,7 @@ void main() {
     expect(sheetText('Type it in'), findsOneWidget);
   });
 
-  testWidgets('first-launch tutorial steps, goes back and finishes once', (
+  testWidgets('first-launch tutorial has 20 steps, goes back and finishes once', (
     tester,
   ) async {
     await pumpApp(tester, seen: false);
@@ -106,25 +106,39 @@ void main() {
 
     expect(find.byKey(const Key('tutorial-overlay')), findsOneWidget);
     expect(find.text('Welcome to OpenAusBAS'), findsOneWidget);
+    expect(find.text('GETTING STARTED & WORKSHEETS'), findsOneWidget);
+    expect(find.text('1 / 20'), findsOneWidget);
     expect(find.byKey(const Key('tutorial-back')), findsNothing);
     expect(find.byKey(const Key('tutorial-skip')), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('tutorial-next')));
     await tester.pumpAndSettle();
-    expect(find.text('BAS'), findsWidgets);
-    expect(find.text('2 / 7'), findsOneWidget);
+    expect(find.text('Your BAS home'), findsOneWidget);
+    expect(find.text('2 / 20'), findsOneWidget);
+    expect(find.text('GETTING STARTED & WORKSHEETS'), findsOneWidget);
     expect(find.byKey(const Key('tutorial-back')), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('tutorial-back')));
     await tester.pumpAndSettle();
     expect(find.text('Welcome to OpenAusBAS'), findsOneWidget);
 
-    // Walk to the final Done step.
-    for (var i = 0; i < 6; i++) {
+    // Walk through the chapters to the cloud sync, settings and finish steps.
+    for (var i = 0; i < 17; i++) {
       await tester.tap(find.byKey(const Key('tutorial-next')));
       await tester.pumpAndSettle();
     }
+    expect(find.text('18 / 20'), findsOneWidget);
+    expect(find.textContaining('openausbas-sync.qbs'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('tutorial-next')));
+    await tester.pumpAndSettle();
+    expect(find.text('19 / 20'), findsOneWidget);
+    expect(find.textContaining('System, Light or Dark'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('tutorial-next')));
+    await tester.pumpAndSettle();
     expect(find.text('All set'), findsOneWidget);
+    expect(find.text('20 / 20'), findsOneWidget);
     expect(find.text('Done'), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('tutorial-next')));
@@ -134,7 +148,7 @@ void main() {
     final persisted = await AppConfig.load(paths);
     expect(persisted.tutorialSeen, isTrue);
 
-    // Rebuilding the shell does not auto-show it again.
+    // Rebuilding the shell does not auto-show it again either.
     await tester.pumpWidget(const SizedBox());
     await tester.pumpWidget(BasMateApp(controller: controller));
     await tester.pumpAndSettle();
@@ -146,6 +160,44 @@ void main() {
     expect(find.text('Records'), findsWidgets);
   });
 
+  testWidgets('tutorial body scrolls on a short phone screen', (tester) async {
+    await pumpApp(tester, seen: false);
+    await tester.binding.setSurfaceSize(const Size(360, 560));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('tutorial-overlay')), findsOneWidget);
+    expect(find.byKey(const Key('tutorial-body-scroll')), findsOneWidget);
+    expect(find.byKey(const Key('tutorial-next')), findsOneWidget);
+    expect(find.byKey(const Key('tutorial-skip')), findsOneWidget);
+
+    // Move to a long BAS-label step whose body does not fit on this screen.
+    for (var i = 0; i < 9; i++) {
+      await tester.tap(find.byKey(const Key('tutorial-next')));
+      await tester.pumpAndSettle();
+    }
+    expect(find.text('10 / 20'), findsOneWidget);
+
+    final scrollable = tester.state<ScrollableState>(
+      find.descendant(
+        of: find.byKey(const Key('tutorial-body-scroll')),
+        matching: find.byType(Scrollable),
+      ),
+    );
+    expect(scrollable.position.maxScrollExtent, greaterThan(0));
+    expect(scrollable.position.pixels, 0);
+    await tester.drag(
+      find.byKey(const Key('tutorial-body-scroll')),
+      const Offset(0, -160),
+    );
+    await tester.pumpAndSettle();
+    expect(scrollable.position.pixels, greaterThan(0));
+
+    // Controls remain reachable while the body is scrolled.
+    await tester.tap(find.byKey(const Key('tutorial-next')));
+    await tester.pumpAndSettle();
+    expect(find.text('11 / 20'), findsOneWidget);
+  });
+
   testWidgets('tutorial can be skipped and replayed from Settings', (
     tester,
   ) async {
@@ -155,6 +207,7 @@ void main() {
     await tester.tap(find.byKey(const Key('tutorial-skip')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('tutorial-overlay')), findsNothing);
+    expect(controller.tutorialSeen, isTrue);
     expect((await AppConfig.load(paths)).tutorialSeen, isTrue);
 
     await tester.tap(find.byIcon(Icons.settings_outlined));
@@ -177,6 +230,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('tutorial-overlay')), findsOneWidget);
     expect(find.text('Welcome to OpenAusBAS'), findsOneWidget);
+    expect(find.text('1 / 20'), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('tutorial-skip')));
     await tester.pumpAndSettle();

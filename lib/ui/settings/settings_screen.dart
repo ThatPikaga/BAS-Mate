@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/abn.dart';
-import '../../data/app_config.dart';
 import '../../data/app_controller.dart';
 import '../../data/au_categories.dart';
 import '../../data/platform/web_app.dart';
@@ -168,7 +167,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ],
               const SectionHeading(
                 'Appearance',
-                caption: 'Theme, layout and UI style',
+                caption: 'System, light or dark, and sound effects',
               ),
               SectionCard(
                 padding: const EdgeInsets.all(12),
@@ -198,35 +197,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       onSelectionChanged: (value) =>
                           controller.setThemeMode(value.first),
                     ),
-                    const SizedBox(height: 16),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 2),
-                      child: Text(
-                        'Layout',
-                        style: context.text.bodyMedium!.copyWith(
-                          fontWeight: FontWeight.w700,
-                          fontSize: 13.5,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    for (final layout in AppLayout.values)
-                      _layoutOption(context, layout),
-                    const SizedBox(height: 6),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 2),
-                      child: Text(
-                        'UI style',
-                        style: context.text.bodyMedium!.copyWith(
-                          fontWeight: FontWeight.w700,
-                          fontSize: 13.5,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    for (final style in UiStyle.values)
-                      _styleOption(context, style),
-                    const SizedBox(height: 2),
+                    const SizedBox(height: 14),
                     Divider(height: 1, color: context.scheme.outlineVariant),
                     SwitchListTile.adaptive(
                       key: const Key('sound-effects-toggle'),
@@ -273,14 +244,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       context,
                       icon: Icons.school_outlined,
                       title: 'Tutorial',
-                      subtitle: 'Replay the guided tour of the app',
+                      subtitle: 'Replay the full in-depth guided tour',
                       onTap: widget.onReplayTutorial ?? () {},
                     ),
                   ),
                   _tile(
                     context,
                     icon: Icons.offline_bolt_outlined,
-                    title: 'OpenAusBAS 0.4.0',
+                    title: 'OpenAusBAS 0.5.0',
                     subtitle: 'No network code runs unless you check rates or use cloud backup',
                   ),
                   _tile(
@@ -774,124 +745,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 )),
       onTap: onTap,
       dense: true,
-    );
-  }
-
-  Widget _layoutOption(BuildContext context, AppLayout layout) {
-    final selected = controller.layout == layout;
-    final scheme = context.scheme;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Material(
-        color: selected
-            ? scheme.primary.withValues(alpha: context.isDark ? 0.22 : 0.10)
-            : context.tint.sunken,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-          side: BorderSide(
-            color: selected ? scheme.primary : scheme.outlineVariant,
-            width: selected ? 1.4 : 1,
-          ),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          key: Key('layout-${layout.key}'),
-          onTap: () => controller.setLayout(layout),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            child: Row(
-              children: [
-                Icon(
-                  selected
-                      ? Icons.radio_button_checked
-                      : Icons.radio_button_off,
-                  size: 19,
-                  color: selected ? scheme.primary : scheme.onSurfaceVariant,
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        layout.label,
-                        style: context.text.bodyMedium!.copyWith(
-                          fontWeight: FontWeight.w700,
-                          fontSize: 13.5,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        layout.description,
-                        style: context.text.bodySmall!.copyWith(fontSize: 11.2),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _styleOption(BuildContext context, UiStyle style) {
-    final selected = controller.uiStyle == style;
-    final scheme = context.scheme;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Material(
-        color: selected
-            ? scheme.primary.withValues(alpha: context.isDark ? 0.22 : 0.10)
-            : context.tint.sunken,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-          side: BorderSide(
-            color: selected ? scheme.primary : scheme.outlineVariant,
-            width: selected ? 1.4 : 1,
-          ),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          key: Key('style-${style.key}'),
-          onTap: () => controller.setUiStyle(style),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            child: Row(
-              children: [
-                Icon(
-                  selected
-                      ? Icons.radio_button_checked
-                      : Icons.radio_button_off,
-                  size: 19,
-                  color: selected ? scheme.primary : scheme.onSurfaceVariant,
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        style.label,
-                        style: context.text.bodyMedium!.copyWith(
-                          fontWeight: FontWeight.w700,
-                          fontSize: 13.5,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        style.description,
-                        style: context.text.bodySmall!.copyWith(fontSize: 11.2),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
     );
   }
 

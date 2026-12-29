@@ -18,6 +18,12 @@ shorter, more technical companion to this page.
 
 - The same OpenAusBAS: worksheets, GST, PAYG withholding, BAS summaries, reports,
   the calculator, categories, records and exports.
+- A full **20-step guided tutorial** grouped into chapters, covering every screen
+  and field with a scrollable card, Back/Next/Skip/Done, progress and chapter
+  labels, and accessible semantics. It auto-shows once and can be replayed from
+  **Settings → Tutorial**.
+- **Appearance** is limited to **System / Light / Dark** plus the **Sound
+  effects** toggle; the classic layout and rounded style are used everywhere.
 - Available at the hosted GitHub Pages address above, or **hosted yourself**:
   one computer on your home network hands the app to your phone. Nothing is
   uploaded anywhere unless you choose to connect the optional Google Drive sync
@@ -263,7 +269,8 @@ Optional Google Drive backup/sync between OpenAusBAS and OpenAusBAS-Desktop
 | Camera does not open for a receipt photo | Browser camera permission, or an insecure `http://` page | Allow camera for the site in the browser's site settings. Use the HTTPS address: browsers block the camera on plain `http://` LAN pages. |
 | Receipt OCR is slow or wrong | Old phone, blurry photo, or unusual receipt font | Crop to the total line, use good light, and type the amount by hand if needed. OCR runs on the phone; a slow phone is slow, and nothing is uploaded. |
 | Data disappeared after "clear browsing data" | Browser storage was wiped | Restore the most recent `.qbs` backup: **Settings → Data → Import a .qbs file**. This is why section 7 matters. |
-| App still shows the old version after an update | The service worker is serving the cached shell | Close the app fully and reopen it, or reload twice. Restarting the server does not change the build; rebuild with `bash tools/build-web.sh` first. |
+| App still shows the old version after an update | The service worker is serving the cached shell | Close the app fully and reopen it, or reload twice. Restarting the server does not change the build; rebuild with `bash tools/build-web.sh` first. The hosted app also checks `version.json` and offers **New version available → Update**. |
+| Tutorial shows again after every reload/PWA restart | An older build did not flush `config.json` before closing, or site data was cleared | Use 0.5.0+ where completing/skipping waits for the IndexedDB flush; complete or skip once, or restore a backup if site data was cleared. Replay it on demand from **Settings → Tutorial**. |
 | Page works on the computer but not the phone | The address used is `localhost` or `127.0.0.1` | On the phone use the **LAN** address (`192.168.x.x`) or scan the QR code; `localhost` always means "this phone". |
 
 ---

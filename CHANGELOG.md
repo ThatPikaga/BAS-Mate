@@ -1,5 +1,38 @@
 # Changelog
 
+## 0.5.0
+
+### Added
+
+- **In-depth guided tutorial**: the first-launch tour is now 20 spotlight steps
+  grouped into chapters covering worksheets, categories and employees, income,
+  expenses and receipt scanning, wages and super, every BAS/PAYG label and the
+  extras sheet, data health, reports and CSV exports, the calculator, records,
+  backups, Google Drive sync, and settings/rates/updates. The card has a
+  chapter label, step progress, scrollable content, Back/Next/Skip/Done and
+  screen-reader semantics, and still replays from **Settings → Tutorial**.
+- Regression tests proving the tutorial-seen flag is flushed before the tour
+  closes and survives a simulated full reload.
+
+### Changed
+
+- **Simpler Appearance**: Settings → Appearance now only has the
+  **System / Light / Dark** control and the **Sound effects** toggle. The Layout
+  and UI Style lists were removed; the app always uses the classic layout and
+  rounded style, and old saved `layout` / `uiStyle` values are ignored and
+  dropped on the next save.
+- Rewrote `README.md` and refreshed the web, hosting, cloud-sync and tutorial
+  documentation; removed all third-party BAS product references and replaced
+  calculator wording with original BAS/GST/PAYG scratchpad text.
+- Version bumped to 0.5.0+5.
+
+### Fixed
+
+- **Tutorial no longer reappears after reload or PWA restart**: every config
+  save now awaits `paths.fs.flush()` so web/IndexedDB writes reach durable
+  storage, and finishing or skipping the tour waits for the save before closing
+  the overlay.
+
 ## 0.4.0
 
 ### Added

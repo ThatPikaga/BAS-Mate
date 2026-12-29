@@ -4,6 +4,8 @@ import '../theme/app_theme.dart';
 
 /// One stop on the first-launch guided tour.
 class TutorialStep {
+  /// Chapter grouping shown above the title and announced to screen readers.
+  final String chapter;
   final String title;
   final String body;
 
@@ -14,6 +16,7 @@ class TutorialStep {
   final GlobalKey? targetKey;
 
   const TutorialStep({
+    required this.chapter,
     required this.title,
     required this.body,
     this.tabIndex,
@@ -23,6 +26,9 @@ class TutorialStep {
 
 /// Accessible coach-mark overlay: a dimmed screen with one highlighted target
 /// and a card explaining it, with Back / Skip / Next (or Done) controls.
+///
+/// The body scrolls inside a height-limited card so long explanations stay
+/// readable on a phone without pushing the controls off screen.
 class TutorialOverlay extends StatelessWidget {
   final TutorialStep step;
   final int stepNumber;
@@ -50,54 +56,95 @@ class TutorialOverlay extends StatelessWidget {
     final scheme = context.scheme;
     final media = MediaQuery.of(context);
     final card = ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 400),
+      constraints: BoxConstraints(
+        maxWidth: 400,
+        maxHeight: media.size.height * 0.78,
+      ),
       child: Semantics(
         container: true,
         liveRegion: true,
         label:
-            'Tutorial step $stepNumber of $totalSteps: ${step.title}. ${step.body}',
+            'OpenAusBAS tutorial. Chapter ${step.chapter}. '
+            'Tutorial step $stepNumber of $totalSteps: ${step.title}. '
+            '${step.body}',
         child: Material(
           color: scheme.surface,
           elevation: 10,
           borderRadius: BorderRadius.circular(20),
           clipBehavior: Clip.antiAlias,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 18, 20, 14),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(
-                      child: Text(
-                        step.title,
-                        style: context.text.titleMedium!.copyWith(
-                          fontWeight: FontWeight.w800,
-                          fontSize: 17,
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            step.chapter.toUpperCase(),
+                            key: const Key('tutorial-chapter'),
+                            style: context.text.labelSmall!.copyWith(
+                              color: scheme.primary,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 1.0,
+                              fontSize: 10,
+                            ),
+                          ),
                         ),
+                        const SizedBox(width: 8),
+                        Text(
+                          '$stepNumber / $totalSteps',
+                          key: const Key('tutorial-progress'),
+                          style: context.text.labelSmall!.copyWith(
+                            color: scheme.onSurfaceVariant,
+                            letterSpacing: 0.3,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      step.title,
+                      style: context.text.titleMedium!.copyWith(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 17,
                       ),
                     ),
-                    const SizedBox(width: 8),
-                    Text(
-                      '$stepNumber / $totalSteps',
-                      style: context.text.labelSmall!.copyWith(
-                        color: scheme.onSurfaceVariant,
+                    const SizedBox(height: 9),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(3),
+                      child: LinearProgressIndicator(
+                        value: totalSteps == 0 ? 0 : stepNumber / totalSteps,
+                        minHeight: 3,
+                        backgroundColor: scheme.outlineVariant.withValues(
+                          alpha: 0.55,
+                        ),
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 8),
-                Text(
-                  step.body,
-                  style: context.text.bodyMedium!.copyWith(
-                    fontSize: 13.5,
-                    height: 1.4,
-                    color: scheme.onSurfaceVariant,
+              ),
+              Flexible(
+                child: SingleChildScrollView(
+                  key: const Key('tutorial-body-scroll'),
+                  padding: const EdgeInsets.fromLTRB(20, 11, 20, 6),
+                  child: Text(
+                    step.body,
+                    style: context.text.bodyMedium!.copyWith(
+                      fontSize: 13.5,
+                      height: 1.45,
+                      color: scheme.onSurfaceVariant,
+                    ),
                   ),
                 ),
-                const SizedBox(height: 14),
-                Row(
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 6, 14, 12),
+                child: Row(
                   children: [
                     TextButton(
                       key: const Key('tutorial-skip'),
@@ -119,8 +166,8 @@ class TutorialOverlay extends StatelessWidget {
                     ),
                   ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),

@@ -5,6 +5,7 @@ import 'package:bas_mate/data/app_config.dart';
 import 'package:bas_mate/data/app_controller.dart';
 import 'package:bas_mate/data/app_paths.dart';
 import 'package:bas_mate/data/demo_data.dart';
+import 'package:bas_mate/data/platform/fs_memory.dart';
 import 'package:bas_mate/data/platform/platform_io.dart';
 import 'package:bas_mate/ui/settings/settings_screen.dart';
 import 'package:flutter/services.dart';
@@ -78,99 +79,59 @@ void main() {
   Finder inSheets(String text) =>
       find.descendant(of: find.byType(BottomSheet), matching: find.text(text));
 
-  testWidgets('layout switch changes nav/theme without crash', (tester) async {
-    await pumpApp(tester, const Size(430, 900));
-    await openSettings(tester);
-
-    await scrollTo(tester, find.byKey(const Key('layout-emerald')));
-    await tester.tap(find.byKey(const Key('layout-emerald')));
-    await tester.pumpAndSettle();
-    expect(controller.layout, AppLayout.emerald);
-
-    final emeraldTheme = Theme.of(tester.element(find.byType(NavigationBar)));
-    final emeraldCardShape =
-        emeraldTheme.cardTheme.shape as RoundedRectangleBorder;
-    expect(emeraldCardShape.borderRadius, BorderRadius.circular(26));
-
-    await scrollTo(tester, find.byKey(const Key('layout-compact')));
-    await tester.tap(find.byKey(const Key('layout-compact')));
-    await tester.pumpAndSettle();
-    expect(controller.layout, AppLayout.compact);
-
-    final nav = tester.widget<NavigationBar>(find.byType(NavigationBar));
-    expect(nav.height, 56);
-    expect(
-      nav.labelBehavior,
-      NavigationDestinationLabelBehavior.onlyShowSelected,
-    );
-
-    await tester.tap(find.byIcon(Icons.list_alt_outlined));
-    await tester.pumpAndSettle();
-    expect(find.text('Records'), findsWidgets);
-  });
-
-  testWidgets('new theme and UI style switch, persist and change shapes', (
+  testWidgets('appearance only offers System, Light, Dark and sound', (
     tester,
   ) async {
     await pumpApp(tester, const Size(430, 900));
-    final classicTheme = Theme.of(tester.element(find.byType(NavigationBar)));
     await openSettings(tester);
 
-    await scrollTo(tester, find.byKey(const Key('layout-ocean')));
-    await tester.tap(find.byKey(const Key('layout-ocean')));
-    await tester.pumpAndSettle();
-    expect(controller.layout, AppLayout.ocean);
-    final oceanTheme = Theme.of(tester.element(find.byType(NavigationBar)));
-    expect(
-      oceanTheme.colorScheme.primary,
-      isNot(classicTheme.colorScheme.primary),
-    );
-    final oceanCard = oceanTheme.cardTheme.shape as RoundedRectangleBorder;
-    expect(oceanCard.borderRadius, BorderRadius.circular(20));
+    await scrollTo(tester, find.byKey(const Key('sound-effects-toggle')));
+    expect(find.text('Layout'), findsNothing);
+    expect(find.text('UI style'), findsNothing);
+    expect(find.byKey(const Key('layout-classic')), findsNothing);
+    expect(find.byKey(const Key('layout-emerald')), findsNothing);
+    expect(find.byKey(const Key('style-rounded')), findsNothing);
+    expect(find.byKey(const Key('style-sharp')), findsNothing);
+    expect(find.text('System'), findsOneWidget);
+    expect(find.text('Light'), findsOneWidget);
+    expect(find.text('Dark'), findsOneWidget);
+    expect(find.byKey(const Key('sound-effects-toggle')), findsOneWidget);
 
-    await scrollTo(tester, find.byKey(const Key('style-sharp')));
-    await tester.tap(find.byKey(const Key('style-sharp')));
+    await scrollTo(tester, find.text('Dark'));
+    await tester.tap(find.text('Dark'));
     await tester.pumpAndSettle();
-    expect(controller.uiStyle, UiStyle.sharp);
-    final sharpTheme = Theme.of(tester.element(find.byType(NavigationBar)));
-    final sharpCard = sharpTheme.cardTheme.shape as RoundedRectangleBorder;
-    expect(sharpCard.borderRadius, BorderRadius.circular(3));
-    expect(sharpTheme.cardTheme.elevation, 0);
+    expect(controller.themeMode, ThemeMode.dark);
+    expect((await AppConfig.load(paths)).themeMode, 'dark');
 
-    await scrollTo(tester, find.byKey(const Key('style-flat')));
-    await tester.tap(find.byKey(const Key('style-flat')));
+    await scrollTo(tester, find.text('Light'));
+    await tester.tap(find.text('Light'));
     await tester.pumpAndSettle();
-    expect(controller.uiStyle, UiStyle.flat);
-    final flatTheme = Theme.of(tester.element(find.byType(NavigationBar)));
-    final flatCard = flatTheme.cardTheme.shape as RoundedRectangleBorder;
-    expect(flatCard.borderRadius, BorderRadius.circular(10));
+    expect(controller.themeMode, ThemeMode.light);
+    expect((await AppConfig.load(paths)).themeMode, 'light');
 
-    final persisted = await AppConfig.load(paths);
-    expect(persisted.layout, 'ocean');
-    expect(persisted.uiStyle, 'flat');
+    // Classic rounded shapes are used everywhere, regardless of old settings.
+    final theme = Theme.of(tester.element(find.byType(NavigationBar)));
+    final shape = theme.cardTheme.shape as RoundedRectangleBorder;
+    expect(shape.borderRadius, BorderRadius.circular(20));
+    expect(theme.cardTheme.elevation, 0);
   });
 
-  test('AppConfig round-trips new layout keys and uiStyle', () async {
-    expect(AppConfig().layout, 'classic');
-    expect(AppConfig().uiStyle, 'rounded');
-    for (final layout in AppLayout.values) {
-      expect(appLayoutFromKey(layout.key), layout);
-    }
-    expect(appLayoutFromKey('ocean'), AppLayout.ocean);
-    expect(appLayoutFromKey('sunset'), AppLayout.sunset);
-    expect(appLayoutFromKey('violet'), AppLayout.violet);
-    expect(appLayoutFromKey('contrast'), AppLayout.contrast);
-    expect(appLayoutFromKey('unknown'), AppLayout.classic);
-    expect(uiStyleFromKey('sharp'), UiStyle.sharp);
-    expect(uiStyleFromKey('flat'), UiStyle.flat);
-    expect(uiStyleFromKey('outlined'), UiStyle.outlined);
-    expect(uiStyleFromKey('unknown'), UiStyle.rounded);
+  test('legacy layout and uiStyle values are ignored and dropped on save', () async {
+    final fs = MemoryFs();
+    final legacyPaths = AppPaths(fs)..ensureDirs();
+    fs.writeString(
+      legacyPaths.configFile,
+      '{"themeMode":"dark","layout":"sunset","uiStyle":"sharp","tutorialSeen":true}',
+    );
+    final loaded = await AppConfig.load(legacyPaths);
+    expect(loaded.themeMode, 'dark');
+    expect(loaded.tutorialSeen, isTrue);
 
-    final config = AppConfig(layout: 'sunset', uiStyle: 'outlined');
-    await config.save(paths);
-    final loaded = await AppConfig.load(paths);
-    expect(loaded.layout, 'sunset');
-    expect(loaded.uiStyle, 'outlined');
+    await loaded.save(legacyPaths);
+    final raw = fs.readString(legacyPaths.configFile);
+    expect(raw.contains('"layout"'), isFalse);
+    expect(raw.contains('"uiStyle"'), isFalse);
+    expect(raw.contains('"themeMode": "dark"'), isTrue);
   });
 
   testWidgets('sound toggle persists in config', (tester) async {

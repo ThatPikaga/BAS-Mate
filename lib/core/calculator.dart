@@ -1,4 +1,4 @@
-/// Pure BAS calculator for the Calculator screen (a QuickBAS-style scratchpad).
+/// Pure BAS/GST/PAYG scratchpad calculator for the Calculator screen.
 library;
 
 import 'money.dart';
