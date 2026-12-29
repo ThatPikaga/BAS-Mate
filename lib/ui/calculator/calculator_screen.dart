@@ -130,7 +130,7 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
                 const SizedBox(height: 12),
                 Text(
                   'Purchase figures are treated as GST-inclusive, matching how '
-                  'BAS Mate stores expenses. The rate follows the ATO table '
+                  'OpenAusBAS stores expenses. The rate follows the ATO table '
                   '(${(widget.controller.atoRules.gstRate * 100).toStringAsFixed(0)}%).',
                   style: context.text.bodySmall!.copyWith(fontSize: 11),
                 ),

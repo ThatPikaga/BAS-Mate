@@ -10,7 +10,7 @@
   <base href="$FLUTTER_BASE_HREF">
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <meta name="description" content="Australian BAS, GST and PAYG bookkeeping that stays on your phone. Your data lives in this browser, on your own computer - no cloud account, no subscription.">
+  <meta name="description" content="Australian BAS, GST and PAYG bookkeeping that stays on your device. Optional Google Drive backup/sync uses your own Drive; no app account, no subscription.">
   <meta name="theme-color" content="#0A5A46">
   <meta name="color-scheme" content="light">
   <meta name="format-detection" content="telephone=no">
@@ -19,13 +19,13 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="BAS Mate">
+  <meta name="apple-mobile-web-app-title" content="OpenAusBAS">
 
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/png" sizes="64x64" href="favicon.png">
   <link rel="apple-touch-icon" href="apple-touch-icon-180.png">
 
-  <title>BAS Mate</title>
+  <title>OpenAusBAS</title>
 
   <style>
     :root {
@@ -210,19 +210,19 @@
 <body>
   <!-- The branded loading screen. Flutter paints its own first frame over the
        top of this and it is faded out from flutter_bootstrap.js. -->
-  <div id="bas-mate-loader" role="status" aria-live="polite" aria-label="Loading BAS Mate">
-    <div class="bas-mate-mark">BAS <span>Mate</span></div>
+  <div id="bas-mate-loader" role="status" aria-live="polite" aria-label="Loading OpenAusBAS">
+    <div class="bas-mate-mark">Open<span>AusBAS</span></div>
     <div class="bas-mate-track" aria-hidden="true"></div>
-    <p class="bas-mate-tagline">Australian BAS, GST and PAYG bookkeeping that stays on your phone.</p>
+    <p class="bas-mate-tagline">Australian BAS, GST and PAYG bookkeeping that stays on your device.</p>
   </div>
 
   <!-- Shown only if the app bundle cannot be loaded at all. -->
   <div id="bas-mate-error" role="alertdialog" aria-labelledby="bas-mate-error-title">
     <div class="bas-mate-error-card">
-      <h1 id="bas-mate-error-title">BAS Mate could not start</h1>
-      <p>The app files did not load. This usually means the computer hosting BAS Mate is
+      <h1 id="bas-mate-error-title">OpenAusBAS could not start</h1>
+      <p>The app files did not load. This usually means the computer hosting OpenAusBAS is
          not running, or the phone dropped off the Wi-Fi network.</p>
-      <p>Check that the computer is switched on and serving BAS Mate, then try again.</p>
+      <p>Check that the computer is switched on and serving OpenAusBAS, then try again.</p>
       <p class="bas-mate-error-detail" id="bas-mate-error-detail"></p>
       <button type="button" id="bas-mate-reload">Reload</button>
     </div>
@@ -231,7 +231,7 @@
   <noscript>
     <div class="bas-mate-noscript">
       <div>
-        <strong>BAS Mate needs JavaScript.</strong><br>
+        <strong>OpenAusBAS needs JavaScript.</strong><br>
         Turn JavaScript on in your browser settings, then reload this page.
         Your bookkeeping data stays on this device either way.
       </div>
@@ -239,7 +239,7 @@
   </noscript>
 
   <script>
-    /* BAS Mate web shell. No framework, no dependencies: this only sets up the
+    /* OpenAusBAS web shell. No framework, no dependencies: this only sets up the
        install prompt hand-off and the service worker, and shows a friendly
        panel if the Flutter bundle never arrives. */
 
@@ -369,7 +369,7 @@
             // A failed registration must never stop the app from running: it is
             // simply online-only until the next successful visit.
             if (window.console && console.warn) {
-              console.warn('BAS Mate: service worker registration failed', error);
+              console.warn('OpenAusBAS: service worker registration failed', error);
             }
           });
         });
@@ -381,7 +381,7 @@
        it works on a LAN with no internet. A missing file must not break the
        app: the Dart side falls back to typing amounts by hand. -->
   <script src="tesseract/tesseract.min.js" defer
-          onerror="window.console && console.warn('BAS Mate: local OCR engine missing (tesseract/tesseract.min.js)')"></script>
+          onerror="window.console && console.warn('OpenAusBAS: local OCR engine missing (tesseract/tesseract.min.js)')"></script>
 
   <!-- The Flutter loader. build/web/generated bootstrap script; onerror shows
        the "could not start" panel instead of a blank screen. -->

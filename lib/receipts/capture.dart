@@ -89,7 +89,7 @@ Future<ReceiptImage> prepareReceiptImage(
     decoded = await _decode(bytes);
   } catch (_) {
     throw const ReceiptCaptureException(
-      'That file is not an image BAS Mate can read.',
+      'That file is not an image OpenAusBAS can read.',
     );
   }
 
@@ -182,12 +182,12 @@ Future<Uint8List> _rgbaBytes(ui.Image image) async {
 String _captureErrorMessage(PlatformException error) {
   switch (error.code) {
     case 'camera_access_denied':
-      return 'BAS Mate does not have permission to use the camera. '
-          'Turn the camera permission on for BAS Mate in Settings and try '
+      return 'OpenAusBAS does not have permission to use the camera. '
+          'Turn the camera permission on for OpenAusBAS in Settings and try '
           'again.';
     case 'photo_access_denied':
-      return 'BAS Mate does not have permission to read your photos. '
-          'Turn the photo permission on for BAS Mate in Settings and try '
+      return 'OpenAusBAS does not have permission to read your photos. '
+          'Turn the photo permission on for OpenAusBAS in Settings and try '
           'again.';
     case 'no_available_camera':
       return 'This device does not have a camera. Pick a photo from the '

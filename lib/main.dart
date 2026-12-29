@@ -37,14 +37,17 @@ class _FatalApp extends StatelessWidget {
               children: [
                 const Icon(Icons.error_outline, size: 42),
                 const SizedBox(height: 16),
-                Text('BAS Mate could not start',
-                    style: Theme.of(context).textTheme.headlineSmall),
+                Text(
+                  'OpenAusBAS could not start',
+                  style: Theme.of(context).textTheme.headlineSmall,
+                ),
                 const SizedBox(height: 8),
                 Text(error.toString()),
                 const SizedBox(height: 16),
                 const Text(
-                    'Your .qbs files have not been touched. Restart the app, '
-                    'or copy them off the phone before trying again.'),
+                  'Your .qbs files have not been touched. Restart the app, '
+                  'or copy them off the phone before trying again.',
+                ),
               ],
             ),
           ),

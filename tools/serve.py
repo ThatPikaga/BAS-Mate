@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Serve the BAS Mate web build to your phone over your home network.
+"""Serve the OpenAusBAS web build to your phone over your home network.
 
-BAS Mate is a Flutter app. The web build lives in ``build/web`` (make it with
+OpenAusBAS is a Flutter app. The web build lives in ``build/web`` (make it with
 ``bash tools/build-web.sh``). This script is a small, dependency-free web server
 with two jobs:
 
@@ -251,8 +251,8 @@ def _write_ca_config(path: Path) -> None:
         "prompt = no\n"
         "default_md = sha256\n"
         "\n[dn]\n"
-        "O = BAS Mate\n"
-        "CN = BAS Mate Local CA\n"
+        "O = OpenAusBAS\n"
+        "CN = OpenAusBAS Local CA\n"
         "\n[v3_ca]\n"
         "basicConstraints = critical,CA:TRUE,pathlen:0\n"
         "keyUsage = critical,keyCertSign,cRLSign\n"
@@ -301,7 +301,7 @@ def _make_leaf(paths: dict[str, Path], dns: list[str], ips: list[str]) -> None:
         run_openssl(
             "req", "-new", "-newkey", "rsa:2048", "-sha256", "-nodes",
             "-keyout", str(paths["key"]), "-out", str(csr),
-            "-subj", "/O=BAS Mate/CN=BAS Mate web server",
+            "-subj", "/O=OpenAusBAS/CN=OpenAusBAS web server",
         )
         run_openssl(
             "x509", "-req", "-in", str(csr),
@@ -377,7 +377,7 @@ def cache_control_for(path: str) -> str:
 # ---------------------------------------------------------------------------
 
 class BasMateHandler(http.server.SimpleHTTPRequestHandler):
-    """Simple static file handler with BAS Mate's headers and SPA fallback."""
+    """Simple static file handler with OpenAusBAS's headers and SPA fallback."""
 
     server_version = "BasMateServe/1.0"
     protocol_version = "HTTP/1.1"
@@ -825,8 +825,8 @@ def _qr_matrix_or_none(text: str, mask: int = 2) -> list[list[int]] | None:
 
 def print_banner(scheme: str, web_dir: Path, port: int, urls: list[tuple[str, str]]):
     say()
-    say(BOLD + "  BAS Mate" + RESET + DIM + "  -  web server" + RESET)
-    say(DIM + "  Australian BAS, GST and PAYG bookkeeping that stays on your phone." + RESET)
+    say(BOLD + "  OpenAusBAS" + RESET + DIM + "  -  web server" + RESET)
+    say(DIM + "  Australian BAS, GST and PAYG bookkeeping that stays on your device." + RESET)
     rule()
     say(f"  Serving  {web_dir}")
     say(f"  Size     {human_size(directory_size(web_dir))}")
@@ -850,7 +850,7 @@ def print_banner(scheme: str, web_dir: Path, port: int, urls: list[tuple[str, st
 def print_https_explainer(scheme: str):
     heading("Why HTTPS matters")
     if scheme == "https":
-        say("  HTTPS is what makes BAS Mate a real app on the phone:")
+        say("  HTTPS is what makes OpenAusBAS a real app on the phone:")
         say("    - offline mode (the service worker) only runs in a secure context;")
         say("    - Chrome/Safari only offer \"Install app\" / \"Add to Home screen\"")
         say("      behaviour with offline support in a secure context;")
@@ -890,7 +890,7 @@ def print_cert_steps(cert_dir: Path, lan_url: str | None):
     say("       Settings > General > VPN & Device Management > install the profile.")
     say("    2. Then enable it for HTTPS:")
     say("       Settings > General > About > Certificate Trust Settings >")
-    say("       turn on full trust for \"BAS Mate Local CA\".")
+    say("       turn on full trust for \"OpenAusBAS Local CA\".")
     say("    3. Open the URL in Safari, then Share > Add to Home Screen.")
     say()
     say("  You can skip this: the site still works in a normal browser tab.")
@@ -905,7 +905,7 @@ def print_install_steps():
     say("  Once installed it opens full screen and works with no network, as long as")
     say("  the app was opened successfully once while connected.")
     say()
-    say("  Careful: BAS Mate stores its database in this browser's storage.")
+    say("  Careful: OpenAusBAS stores its database in this browser's storage.")
     say("  Clearing browser data / \"Clear storage\" for the site deletes your books.")
     say("  Export a .qbs backup from Settings > Data before you do that.")
 
@@ -926,7 +926,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="serve.py",
         description=(
-            "Serve the BAS Mate web build to your phone over the home network.\n"
+            "Serve the OpenAusBAS web build to your phone over the home network.\n"
             "Default mode is HTTPS on port 8443, with a local certificate authority\n"
             "in certs/ so the phone can install the app and work offline."
         ),
@@ -1078,7 +1078,7 @@ def serve(args: argparse.Namespace) -> int:
         server.serve_forever(poll_interval=0.5)
     except KeyboardInterrupt:
         say()
-        say("Stopping BAS Mate server. Your data is safe on the device.")
+        say("Stopping OpenAusBAS server. Your data is safe on the device.")
     finally:
         try:
             server.shutdown()

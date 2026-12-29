@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build the shareable BAS Mate web app into build/web.
+# Build the shareable OpenAusBAS web app into build/web.
 #
 #   bash tools/build-web.sh
 #   FLUTTER=~/.local/share/dev/flutter/bin/flutter bash tools/build-web.sh
@@ -52,7 +52,7 @@ fi
 
 # --- build ------------------------------------------------------------------
 
-say "Building BAS Mate for the web (release)..."
+say "Building OpenAusBAS for the web (release)..."
 say "  $FLUTTER build web --release --pwa-strategy=none --no-web-resources-cdn --dart-define=BAS_MATE_WEB=true"
 say ""
 

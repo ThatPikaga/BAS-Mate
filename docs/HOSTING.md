@@ -1,4 +1,4 @@
-# Hosting BAS Mate yourself (technical notes)
+# Hosting OpenAusBAS yourself (technical notes)
 
 This is the companion to `docs/WEB.md`. It is for whoever runs the computer
 that hosts the app: servers, ports, certificates, caching and updates.
@@ -77,6 +77,8 @@ The first HTTPS run creates, using the `openssl` CLI:
 ```
 certs/bas-mate-ca.crt     local CA certificate  (install this on the phone once)
 certs/bas-mate-ca.key     CA private key        (0600, never leaves the machine)
+                          (file names kept as bas-mate-* for compatibility; the CA
+                          certificate itself is issued to "OpenAusBAS Local CA")
 certs/server.crt          leaf certificate      (signed by the CA)
 certs/server.key          leaf key              (0600, RSA 2048)
 certs/server.sans         the SAN set the leaf was signed for
@@ -193,7 +195,7 @@ from it.
   - navigations (`request.mode === 'navigate'`, a document destination, or an
     HTML accept header): **network-first**, caching the response under the shell
     keys, falling back to the cached shell and finally to a small built-in
-    "BAS Mate is offline" page.
+    "OpenAusBAS is offline" page.
   - stable-named, changeable files (`main.dart.js`, `main.mjs`, `main.wasm`,
     `flutter_bootstrap.js`, `sqlite3.wasm`, `tesseract/*`):
     **stale-while-revalidate** so an upgrade is picked up on the next launch.
@@ -246,11 +248,12 @@ start fresh.
 ## 8. Running it on an always-on machine
 
 Any always-on Linux box will do (Raspberry Pi, NAS with Python, old laptop).
-Example systemd user unit, `~/.config/systemd/user/bas-mate.service`:
+Example systemd user unit, `~/.config/systemd/user/bas-mate.service` (the unit
+file name is unchanged for compatibility with existing installs):
 
 ```ini
 [Unit]
-Description=BAS Mate web server (LAN only)
+Description=OpenAusBAS web server (LAN only)
 After=network-online.target
 
 [Service]
@@ -321,6 +324,7 @@ check, and is what you would run before handing `build/web` to someone.
 | `Address already in use` | Another serve.py (or another server) on that port | Stop it, or `--port 8444`. |
 | `openssl was not found` | No OpenSSL CLI | Install OpenSSL, or run `--http` (losing PWA install/offline on the phone). |
 | Browser: `NET::ERR_CERT_AUTHORITY_INVALID` | CA not installed/trusted on that device | Install `certs/bas-mate-ca.crt`; on iOS enable full trust. |
+| Trust shows "BAS Mate Local CA" after upgrading | Existing `certs/` was created by an older build | Either trust the existing CA as-is, or delete `certs/` (forcing a new CA and a fresh trust step on each device) to see the new OpenAusBAS name. |
 | Browser: `NET::ERR_CERT_COMMON_NAME_INVALID` | Phone used an address the leaf does not cover (different IP after a DHCP change, or a hostname) | Restart the server - it re-signs for the current LAN IPs. |
 | Service worker missing in DevTools | Page is not a secure context (plain HTTP, non-localhost) | Use HTTPS mode. |
 | App updates do not appear | Old worker/caches | Reload twice, close and reopen the installed app; bump `VERSION` in `web/sw.js` if needed. |

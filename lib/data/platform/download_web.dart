@@ -57,7 +57,7 @@ Future<void> deliverText({
 }) async {
   // A browser has no share sheet we can rely on; the download is the one
   // mechanism that always works. (Flutter's own Copy button covers clipboard.)
-  final name = (subject ?? 'BAS Mate')
+  final name = (subject ?? 'OpenAusBAS')
       .replaceAll(RegExp(r'[^A-Za-z0-9]+'), '-')
       .replaceAll(RegExp('-+'), '-');
   await deliverFile(

@@ -1,6 +1,6 @@
-# BAS Mate on the web (PWA) - a plain-English guide
+# OpenAusBAS on the web (PWA) - a plain-English guide
 
-This guide is for running BAS Mate as a **web app**: the same bookkeeping app you
+This guide is for running OpenAusBAS as a **web app**: the same bookkeeping app you
 have on your phone, opened in a browser, hosted by a computer you own, and
 installed to the phone's home screen so it looks and behaves like an app.
 
@@ -14,10 +14,11 @@ shorter, more technical companion to this page.
 
 **What it is**
 
-- The same BAS Mate: worksheets, GST, PAYG withholding, BAS summaries, reports,
+- The same OpenAusBAS: worksheets, GST, PAYG withholding, BAS summaries, reports,
   the calculator, categories, records and exports.
 - An app you **host yourself**. One computer on your home network hands the app
-  to your phone. Nothing is uploaded anywhere.
+  to your phone. Nothing is uploaded anywhere unless you choose to connect the
+  optional Google Drive sync (see [CLOUD_SYNC.md](CLOUD_SYNC.md)).
 - An app that **keeps working offline** after the first successful visit, which
   is why it can be installed to the home screen and opened with no network.
 
@@ -25,22 +26,28 @@ shorter, more technical companion to this page.
 
 Your books live in the **browser's private storage on the device where you use
 the app** - normally your phone. They are not on the computer that serves the
-app, not in a cloud account, and not on any company's server. There is no sign
-in, no account and no subscription.
+app, not in an OpenAusBAS account, and not on any company's server. There is no
+account and no subscription. Google Drive backup/sync is opt-in: it only uses
+your own Google Drive and your own Google OAuth client, and you can leave it
+disconnected.
 
 Two consequences worth knowing:
 
 - The web version and the Android app keep **separate** databases. Installing
   the web version does not move your phone app's data across. Use a `.qbs`
-  backup to copy a file between them (see section 7).
+  backup to copy a file between them (see section 7), or connect the optional
+  Google Drive sync on both to share one synced copy.
 - Opening the web version on two devices (say your phone and your laptop) gives
-  you **two separate sets of books**. Pick one device to be your bookkeeping
-  device, or move `.qbs` files between them deliberately.
+  you **two separate sets of books** unless both are connected to the same
+  Google Drive cloud backup. Pick one device to be your bookkeeping device, or
+  move `.qbs` files between them deliberately.
 
 **What it is not**
 
-- It is not hosted by us. There is no BAS Mate server on the internet.
-- It does not sync. There is no account and no background upload.
+- It is not hosted by us. There is no OpenAusBAS server on the internet.
+- It does not sync by default. Optional Google Drive sync between OpenAusBAS
+  and OpenAusBAS-Desktop is available when you connect your own Google OAuth
+  client; see [CLOUD_SYNC.md](CLOUD_SYNC.md).
 - It is not a replacement for the Android app's file system access. On the web,
   backups are downloaded/uploaded through the browser rather than written to a
   folder you choose.
@@ -63,7 +70,7 @@ To **run** the web version (the normal case):
 To **build** the web version yourself you also need:
 
 - The [Flutter SDK](https://docs.flutter.dev/get-started/install), version 3.24
-  or newer. BAS Mate is a Flutter app; the web build is compiled from the same
+  or newer. OpenAusBAS is a Flutter app; the web build is compiled from the same
   source as the APK.
 
 You do **not** need Node, npm, a web server product, or an internet connection
@@ -147,7 +154,7 @@ you want offline mode), install it:
 **On a computer** (optional): Chrome/Edge show an install icon in the address
 bar; Firefox does not install PWAs but the site still works in a tab.
 
-After installing, open BAS Mate from its icon. It will start without a network
+After installing, open OpenAusBAS from its icon. It will start without a network
 connection as long as it has been opened successfully at least once (that is
 when the offline cache is filled).
 
@@ -184,7 +191,9 @@ certificate company.
    **Settings → General → VPN & Device Management →** install the downloaded
    profile.
 2. Turn on trust: **Settings → General → About → Certificate Trust Settings →
-   Full trust for "BAS Mate Local CA"**.
+   Full trust for "OpenAusBAS Local CA"**.
+   (An existing install whose `certs/` folder was created by an older build may
+   still show the old "BAS Mate Local CA" name until the CA is regenerated.)
 3. Then open the URL in Safari and **Share → Add to Home Screen**.
 
 **You can skip all of this.** The app still works in a normal browser tab, and
@@ -213,7 +222,7 @@ server copy to restore from.
 
 Back up regularly, and before you change phones or browsers:
 
-1. In BAS Mate: **Settings → Data**.
+1. In OpenAusBAS: **Settings → Data**.
 2. **Back up now** takes a SQLite-consistent snapshot inside the app.
 3. **Share a copy of this file** (on the web build this downloads the `.qbs`
    file) and put it somewhere real: your computer's documents folder, a USB
@@ -232,6 +241,9 @@ A `.qbs` file is a complete copy. Treat it like your tax records: keep it
 somewhere safe, and keep it out of public cloud links you would not send to your
 accountant.
 
+Optional Google Drive backup/sync between OpenAusBAS and OpenAusBAS-Desktop is
+covered separately in [`docs/CLOUD_SYNC.md`](CLOUD_SYNC.md).
+
 ---
 
 ## 8. Troubleshooting
@@ -239,7 +251,7 @@ accountant.
 | Symptom | Likely cause | What to do |
 | --- | --- | --- |
 | Blank white screen, spinner forever | The browser could not load the app files | Wait a few seconds; if the loading bar never finishes, see "could not start" below. Check the computer is running `python3 tools/serve.py` and the phone is on the same Wi-Fi. |
-| "BAS Mate could not start" panel | `flutter_bootstrap.js` or the app bundle did not download (server stopped, wrong address, Wi-Fi dropped) | Press **Reload**. If it repeats: on the computer check the server window is still open; re-run `python3 tools/serve.py --check`. |
+| "OpenAusBAS could not start" panel | `flutter_bootstrap.js` or the app bundle did not download (server stopped, wrong address, Wi-Fi dropped) | Press **Reload**. If it repeats: on the computer check the server window is still open; re-run `python3 tools/serve.py --check`. |
 | Install prompt never appears | Not a secure context, or the page was not reloaded after the first visit | Use the HTTPS address, install the CA (section 6), load the page once fully, then reload. On iOS only Safari can install; use Share → Add to Home Screen. |
 | Phone cannot reach the computer | Firewall, different Wi-Fi, guest network, or "AP isolation" | See section 9 below. |
 | Certificate warning on every visit | The CA was not installed, or was installed for the wrong profile (iOS needs the extra Trust step) | Re-do section 6. On iOS check **Certificate Trust Settings**, not just the profile. |

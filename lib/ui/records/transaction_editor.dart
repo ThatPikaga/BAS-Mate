@@ -5,6 +5,7 @@ import '../../core/bas.dart' as bas;
 import '../../core/money.dart';
 import '../../data/app_controller.dart';
 import '../../data/qbs_database.dart';
+import '../../services/sound_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
 
@@ -16,11 +17,7 @@ Future<void> showTxnEditor(
 }) async {
   await showBasSheet<void>(
     context,
-    builder: (ctx) => _TxnEditor(
-      controller: controller,
-      kind: kind,
-      row: row,
-    ),
+    builder: (ctx) => _TxnEditor(controller: controller, kind: kind, row: row),
   );
 }
 
@@ -29,11 +26,7 @@ class _TxnEditor extends StatefulWidget {
   final String kind;
   final Map<String, Object?>? row;
 
-  const _TxnEditor({
-    required this.controller,
-    required this.kind,
-    this.row,
-  });
+  const _TxnEditor({required this.controller, required this.kind, this.row});
 
   @override
   State<_TxnEditor> createState() => _TxnEditorState();
@@ -79,12 +72,10 @@ class _TxnEditorState extends State<_TxnEditor> {
       text: row == null ? '' : plainNumber(asDouble(row['withheld'])),
     );
     _super = TextEditingController(
-      text: row == null
-          ? ''
-          : plainNumber(asDouble(row['superannuation'])),
+      text: row == null ? '' : plainNumber(asDouble(row['superannuation'])),
     );
-    _date = (row?['entry_date']?.toString() ??
-        defaultEntryDate(controller, kind));
+    _date =
+        (row?['entry_date']?.toString() ?? defaultEntryDate(controller, kind));
     _category = switch (kind) {
       'income' => row?['income_category']?.toString() ?? '',
       'expenses' => row?['expense_category']?.toString() ?? '',
@@ -100,7 +91,9 @@ class _TxnEditorState extends State<_TxnEditor> {
       _withheldType = row['withheld_type']?.toString() ?? _withheldType;
       _superAuto = false;
     }
-    if (isEdit && _date.trim().isEmpty) _date = defaultEntryDate(controller, kind);
+    if (isEdit && _date.trim().isEmpty) {
+      _date = defaultEntryDate(controller, kind);
+    }
   }
 
   @override
@@ -121,7 +114,9 @@ class _TxnEditorState extends State<_TxnEditor> {
     final ws = controller.worksheet!;
     final rate = _gstRate(ws.gst);
     final amount = _amountValue;
-    final use = (parseAmount(_businessUse.text) ?? 100).clamp(0, 100).toDouble();
+    final use = (parseAmount(_businessUse.text) ?? 100)
+        .clamp(0, 100)
+        .toDouble();
     final quarter = bas.quarterOf(_date, ws.taxYear);
     final title = switch (kind) {
       'income' => isEdit ? 'Edit income' : 'Add income',
@@ -133,8 +128,9 @@ class _TxnEditorState extends State<_TxnEditor> {
         : controller.categoryNames(kind == 'income' ? 'INCOME' : 'EXPENSE');
 
     return ConstrainedBox(
-      constraints:
-          BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.93),
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.sizeOf(context).height * 0.93,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -144,8 +140,10 @@ class _TxnEditorState extends State<_TxnEditor> {
             trailing: isEdit
                 ? IconButton(
                     tooltip: 'Delete',
-                    icon: Icon(Icons.delete_outline,
-                        color: context.scheme.error),
+                    icon: Icon(
+                      Icons.delete_outline,
+                      color: context.scheme.error,
+                    ),
                     onPressed: _delete,
                   )
                 : IconButton(
@@ -212,7 +210,8 @@ class _TxnEditorState extends State<_TxnEditor> {
                         minLines: 1,
                         textCapitalization: TextCapitalization.sentences,
                         decoration: const InputDecoration(
-                          hintText: 'Optional — invoice number, supplier, reminder',
+                          hintText:
+                              'Optional — invoice number, supplier, reminder',
                         ),
                       ),
                     ),
@@ -221,8 +220,10 @@ class _TxnEditorState extends State<_TxnEditor> {
                         padding: const EdgeInsets.only(top: 4, bottom: 8),
                         child: Text(
                           _error!,
-                          style: context.text.bodySmall!
-                              .copyWith(color: context.tint.bad, fontSize: 12.5),
+                          style: context.text.bodySmall!.copyWith(
+                            color: context.tint.bad,
+                            fontSize: 12.5,
+                          ),
                         ),
                       ),
                   ],
@@ -264,8 +265,9 @@ class _TxnEditorState extends State<_TxnEditor> {
               child: TextFormField(
                 controller: _amount,
                 focusNode: _amountFocus,
-                keyboardType:
-                    const TextInputType.numberWithOptions(decimal: true),
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
                 inputFormatters: [
                   FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
                 ],
@@ -274,8 +276,9 @@ class _TxnEditorState extends State<_TxnEditor> {
                   hintText: '0.00',
                   hintStyle: context.text.displayMedium!.copyWith(
                     fontSize: 32,
-                    color: context.scheme.onSurfaceVariant
-                        .withValues(alpha: 0.35),
+                    color: context.scheme.onSurfaceVariant.withValues(
+                      alpha: 0.35,
+                    ),
                   ),
                   filled: false,
                   border: InputBorder.none,
@@ -304,7 +307,11 @@ class _TxnEditorState extends State<_TxnEditor> {
   }
 
   Widget _calcPreview(
-      BuildContext context, double amount, double use, double rate) {
+    BuildContext context,
+    double amount,
+    double use,
+    double rate,
+  ) {
     if (kind == 'wages') return const SizedBox(height: 2);
     if (kind == 'income') {
       final derived = QbsDatabase.deriveIncome(
@@ -312,7 +319,8 @@ class _TxnEditorState extends State<_TxnEditor> {
         _incomeType,
         gstRate: rate,
       );
-      final noGst = _incomeType.toLowerCase().contains('gst-free') ||
+      final noGst =
+          _incomeType.toLowerCase().contains('gst-free') ||
           _incomeType.toLowerCase().contains('export');
       return Container(
         margin: const EdgeInsets.only(top: 8),
@@ -324,8 +332,11 @@ class _TxnEditorState extends State<_TxnEditor> {
         child: noGst
             ? Row(
                 children: [
-                  Icon(Icons.info_outline,
-                      size: 16, color: context.scheme.onSurfaceVariant),
+                  Icon(
+                    Icons.info_outline,
+                    size: 16,
+                    color: context.scheme.onSurfaceVariant,
+                  ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
@@ -340,8 +351,10 @@ class _TxnEditorState extends State<_TxnEditor> {
                   _PreviewStat('GST', derived.gst),
                   _PreviewStat('Net', derived.nettGst, alignEnd: true),
                   const SizedBox(width: 8),
-                  Text('1/11th of ${money(amount)}',
-                      style: context.text.bodySmall!.copyWith(fontSize: 10.5)),
+                  Text(
+                    '1/11th of ${money(amount)}',
+                    style: context.text.bodySmall!.copyWith(fontSize: 10.5),
+                  ),
                 ],
               ),
       );
@@ -352,7 +365,8 @@ class _TxnEditorState extends State<_TxnEditor> {
       _expenseType,
       gstRate: rate,
     );
-    final gstFree = _expenseType.toLowerCase().contains('gst-free') ||
+    final gstFree =
+        _expenseType.toLowerCase().contains('gst-free') ||
         _expenseType.toLowerCase().contains('gst free');
     return Container(
       margin: const EdgeInsets.only(top: 8),
@@ -368,8 +382,10 @@ class _TxnEditorState extends State<_TxnEditor> {
           if (gstFree)
             Padding(
               padding: const EdgeInsets.only(left: 8),
-              child: Text('GST-free',
-                  style: context.text.bodySmall!.copyWith(fontSize: 10.5)),
+              child: Text(
+                'GST-free',
+                style: context.text.bodySmall!.copyWith(fontSize: 10.5),
+              ),
             ),
         ],
       ),
@@ -382,15 +398,15 @@ class _TxnEditorState extends State<_TxnEditor> {
     return FieldGroup(
       label: label,
       child: Material(
-        color: Theme.of(context).inputDecorationTheme.fillColor ??
+        color:
+            Theme.of(context).inputDecorationTheme.fillColor ??
             context.scheme.surface,
         borderRadius: BorderRadius.circular(14),
         child: InkWell(
           borderRadius: BorderRadius.circular(14),
           onTap: () => _pickCategory(context, categories),
           child: Container(
-            padding:
-                const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(14),
               border: Border.all(
@@ -416,8 +432,9 @@ class _TxnEditorState extends State<_TxnEditor> {
                       color: _category.isEmpty
                           ? context.scheme.onSurfaceVariant
                           : context.scheme.onSurface,
-                      fontWeight:
-                          _category.isEmpty ? FontWeight.w400 : FontWeight.w600,
+                      fontWeight: _category.isEmpty
+                          ? FontWeight.w400
+                          : FontWeight.w600,
                     ),
                   ),
                 ),
@@ -448,8 +465,9 @@ class _TxnEditorState extends State<_TxnEditor> {
             onSelected: (_) => onChanged(option),
             labelStyle: context.text.bodySmall!.copyWith(
               fontSize: 12,
-              fontWeight:
-                  option == selected ? FontWeight.w700 : FontWeight.w500,
+              fontWeight: option == selected
+                  ? FontWeight.w700
+                  : FontWeight.w500,
               color: option == selected
                   ? context.scheme.onPrimary
                   : context.scheme.onSurface,
@@ -466,7 +484,11 @@ class _TxnEditorState extends State<_TxnEditor> {
   }
 
   Widget _businessUseField(
-      BuildContext context, double use, double amount, double rate) {
+    BuildContext context,
+    double use,
+    double amount,
+    double rate,
+  ) {
     return FieldGroup(
       label: 'Business use',
       child: Column(
@@ -497,8 +519,10 @@ class _TxnEditorState extends State<_TxnEditor> {
                   decoration: const InputDecoration(
                     suffixText: '%',
                     isDense: true,
-                    contentPadding:
-                        EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                    contentPadding: EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 10,
+                    ),
                   ),
                   onChanged: (_) => setState(() {}),
                   validator: (value) {
@@ -535,8 +559,9 @@ class _TxnEditorState extends State<_TxnEditor> {
                 label: 'PAYG withheld',
                 child: TextFormField(
                   controller: _withheld,
-                  keyboardType:
-                      const TextInputType.numberWithOptions(decimal: true),
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
                   inputFormatters: [
                     FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
                   ],
@@ -551,8 +576,9 @@ class _TxnEditorState extends State<_TxnEditor> {
                 label: 'Superannuation',
                 child: TextFormField(
                   controller: _super,
-                  keyboardType:
-                      const TextInputType.numberWithOptions(decimal: true),
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
                   inputFormatters: [
                     FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
                   ],
@@ -608,15 +634,18 @@ class _TxnEditorState extends State<_TxnEditor> {
         FieldGroup(
           label: 'Date',
           child: Material(
-            color: Theme.of(context).inputDecorationTheme.fillColor ??
-            context.scheme.surface,
+            color:
+                Theme.of(context).inputDecorationTheme.fillColor ??
+                context.scheme.surface,
             borderRadius: BorderRadius.circular(14),
             child: InkWell(
               borderRadius: BorderRadius.circular(14),
               onTap: _pickDate,
               child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 13,
+                ),
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(14),
                   border: Border.all(
@@ -627,11 +656,13 @@ class _TxnEditorState extends State<_TxnEditor> {
                 ),
                 child: Row(
                   children: [
-                    Icon(Icons.calendar_today_outlined,
-                        size: 18,
-                        color: outside
-                            ? context.tint.warningFg
-                            : context.scheme.onSurfaceVariant),
+                    Icon(
+                      Icons.calendar_today_outlined,
+                      size: 18,
+                      color: outside
+                          ? context.tint.warningFg
+                          : context.scheme.onSurfaceVariant,
+                    ),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
@@ -641,8 +672,11 @@ class _TxnEditorState extends State<_TxnEditor> {
                         ),
                       ),
                     ),
-                    Icon(Icons.edit_calendar_outlined,
-                        size: 18, color: context.scheme.onSurfaceVariant),
+                    Icon(
+                      Icons.edit_calendar_outlined,
+                      size: 18,
+                      color: context.scheme.onSurfaceVariant,
+                    ),
                   ],
                 ),
               ),
@@ -672,7 +706,11 @@ class _TxnEditorState extends State<_TxnEditor> {
   Widget _actionBar(BuildContext context) {
     return Container(
       padding: EdgeInsets.fromLTRB(
-          20, 12, 20, 14 + MediaQuery.paddingOf(context).bottom),
+        20,
+        12,
+        20,
+        14 + MediaQuery.paddingOf(context).bottom,
+      ),
       decoration: BoxDecoration(
         color: context.scheme.surface,
         border: Border(top: BorderSide(color: context.scheme.outlineVariant)),
@@ -689,9 +727,15 @@ class _TxnEditorState extends State<_TxnEditor> {
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
                 : const Icon(Icons.check, size: 20),
-            label: Text(isEdit
-                ? 'Save changes'
-                : 'Add ${kind == 'income' ? 'income' : kind == 'expenses' ? 'expense' : 'wage'}'),
+            label: Text(
+              isEdit
+                  ? 'Save changes'
+                  : 'Add ${kind == 'income'
+                        ? 'income'
+                        : kind == 'expenses'
+                        ? 'expense'
+                        : 'wage'}',
+            ),
           ),
           if (!isEdit)
             TextButton.icon(
@@ -705,47 +749,24 @@ class _TxnEditorState extends State<_TxnEditor> {
   }
 
   Future<void> _pickCategory(
-      BuildContext context, List<String> categories) async {
+    BuildContext context,
+    List<String> categories,
+  ) async {
     final isEmployee = kind == 'wages';
     final type = isEmployee
         ? 'EMPLOYEE'
         : (kind == 'income' ? 'INCOME' : 'EXPENSE');
     final selected = await showBasSheet<String>(
       context,
-      builder: (ctx) => SheetBody(
-        children: [
-          SheetHeader(
-            isEmployee ? 'Employee' : 'Category',
-            subtitle: categories.isEmpty
-                ? 'No ${isEmployee ? 'employees' : 'categories'} yet'
-                : 'Choose one from this worksheet',
-          ),
-          for (final name in categories)
-            ListTile(
-              leading: Icon(
-                isEmployee ? Icons.person_outline : Icons.sell_outlined,
-                size: 20,
-              ),
-              title: Text(name),
-              trailing: name == _category
-                  ? Icon(Icons.check, color: ctx.scheme.primary, size: 20)
-                  : null,
-              onTap: () => Navigator.of(ctx).pop(name),
-            ),
-          ListTile(
-            leading: Icon(Icons.add_circle_outline,
-                size: 20, color: ctx.scheme.primary),
-            title: Text(
-              'New ${isEmployee ? 'employee' : 'category'}',
-              style: TextStyle(
-                  color: ctx.scheme.primary, fontWeight: FontWeight.w700),
-            ),
-            onTap: () async {
-              final created = await _newCategory(ctx, type);
-              if (created != null && ctx.mounted) Navigator.of(ctx).pop(created);
-            },
-          ),
-        ],
+      builder: (ctx) => _CategoryPickerSheet(
+        title: isEmployee ? 'Employee' : 'Category',
+        subtitle: categories.isEmpty
+            ? 'No ${isEmployee ? 'employees' : 'categories'} yet'
+            : 'Choose one from this worksheet',
+        isEmployee: isEmployee,
+        categories: categories,
+        selected: _category,
+        onCreate: (sheetCtx) => _newCategory(sheetCtx, type),
       ),
     );
     if (selected != null) setState(() => _category = selected);
@@ -758,9 +779,11 @@ class _TxnEditorState extends State<_TxnEditor> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) => AlertDialog(
-          title: Text(type == 'EMPLOYEE'
-              ? 'New employee'
-              : 'New ${type == 'INCOME' ? 'income' : 'expense'} category'),
+          title: Text(
+            type == 'EMPLOYEE'
+                ? 'New employee'
+                : 'New ${type == 'INCOME' ? 'income' : 'expense'} category',
+          ),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -777,8 +800,10 @@ class _TxnEditorState extends State<_TxnEditor> {
                   onChanged: (value) =>
                       setDialogState(() => includesGst = value),
                   contentPadding: EdgeInsets.zero,
-                  title: Text('Includes GST',
-                      style: Theme.of(ctx).textTheme.bodyMedium),
+                  title: Text(
+                    'Includes GST',
+                    style: Theme.of(ctx).textTheme.bodyMedium,
+                  ),
                 ),
             ],
           ),
@@ -798,10 +823,11 @@ class _TxnEditorState extends State<_TxnEditor> {
       ),
     );
     if (created == null || created.isEmpty) return null;
-    final exists = (type == 'EMPLOYEE'
-            ? controller.employeeNames
-            : controller.categoryNames(type))
-        .any((c) => c.toLowerCase() == created.toLowerCase());
+    final exists =
+        (type == 'EMPLOYEE'
+                ? controller.employeeNames
+                : controller.categoryNames(type))
+            .any((c) => c.toLowerCase() == created.toLowerCase());
     if (!exists) {
       controller.addCategory({
         'category': created,
@@ -838,9 +864,11 @@ class _TxnEditorState extends State<_TxnEditor> {
       return;
     }
     if (_category.trim().isEmpty) {
-      setState(() => _error = kind == 'wages'
-          ? 'Choose an employee.'
-          : 'Choose a category.');
+      setState(
+        () => _error = kind == 'wages'
+            ? 'Choose an employee.'
+            : 'Choose a category.',
+      );
       return;
     }
     setState(() {
@@ -860,8 +888,9 @@ class _TxnEditorState extends State<_TxnEditor> {
       data['expense_category'] = _category;
       data['expense_type'] = _expenseType;
       data['amount'] = amount;
-      data['business_use'] =
-          (parseAmount(_businessUse.text) ?? 100).clamp(0, 100).round();
+      data['business_use'] = (parseAmount(_businessUse.text) ?? 100)
+          .clamp(0, 100)
+          .round();
     } else {
       data['employee'] = _category;
       data['wage'] = amount;
@@ -872,22 +901,22 @@ class _TxnEditorState extends State<_TxnEditor> {
 
     try {
       if (isEdit) {
-        controller.updateTransaction(
-            kind, asInt(widget.row!['id']), data);
+        controller.updateTransaction(kind, asInt(widget.row!['id']), data);
+        controller.playSound(AppSound.success);
         if (mounted) Navigator.of(context).pop();
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Changes saved')),
-          );
+          ScaffoldMessenger.of(context)
+              .showSnackBar(const SnackBar(content: Text('Changes saved')));
         }
       } else {
         controller.addTransaction(kind, data);
+        controller.playSound(AppSound.success);
         if (!mounted) return;
         final label = kind == 'income'
             ? 'Income'
             : kind == 'expenses'
-                ? 'Expense'
-                : 'Wage';
+            ? 'Expense'
+            : 'Wage';
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('$label added · backup kept'),
@@ -921,12 +950,14 @@ class _TxnEditorState extends State<_TxnEditor> {
       builder: (ctx) => AlertDialog(
         title: const Text('Delete this row?'),
         content: const Text(
-            'The row is removed from this worksheet. A timestamped backup of '
-            'the file is made first.'),
+          'The row is removed from this worksheet. A timestamped backup of '
+          'the file is made first.',
+        ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.of(ctx).pop(false),
-              child: const Text('Cancel')),
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel'),
+          ),
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(true),
             style: TextButton.styleFrom(foregroundColor: ctx.scheme.error),
@@ -938,6 +969,7 @@ class _TxnEditorState extends State<_TxnEditor> {
     if (ok != true) return;
     try {
       controller.deleteTransaction(kind, asInt(widget.row!['id']));
+      controller.playSound(AppSound.delete);
       if (mounted) Navigator.of(context).pop();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -950,8 +982,8 @@ class _TxnEditorState extends State<_TxnEditor> {
   }
 
   void _autoSuper() {
-    final rate = controller.atoRules.superRate(controller.worksheet!.taxYear) ??
-        0.12;
+    final rate =
+        controller.atoRules.superRate(controller.worksheet!.taxYear) ?? 0.12;
     final wage = _amountValue;
     if (wage > 0) {
       _super.text = plainNumber(roundCents(wage * rate));
@@ -962,6 +994,169 @@ class _TxnEditorState extends State<_TxnEditor> {
     final rate = controller.atoRules.superRate(controller.worksheet!.taxYear);
     if (rate == null) return '12%';
     return '${(rate * 100).toStringAsFixed(1)}%';
+  }
+}
+
+class _CategoryPickerSheet extends StatefulWidget {
+  final String title;
+  final String subtitle;
+  final bool isEmployee;
+  final List<String> categories;
+  final String selected;
+  final Future<String?> Function(BuildContext context) onCreate;
+
+  const _CategoryPickerSheet({
+    required this.title,
+    required this.subtitle,
+    required this.isEmployee,
+    required this.categories,
+    required this.selected,
+    required this.onCreate,
+  });
+
+  @override
+  State<_CategoryPickerSheet> createState() => _CategoryPickerSheetState();
+}
+
+class _CategoryPickerSheetState extends State<_CategoryPickerSheet> {
+  final _searchCtrl = TextEditingController();
+  String _query = '';
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  List<String> get _filtered {
+    final q = _query.trim().toLowerCase();
+    if (q.isEmpty) return widget.categories;
+    return [
+      for (final name in widget.categories)
+        if (name.toLowerCase().contains(q)) name,
+    ];
+  }
+
+  Future<void> _create() async {
+    final created = await widget.onCreate(context);
+    if (created != null && mounted) Navigator.of(context).pop(created);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final filtered = _filtered;
+    final hasQuery = _query.trim().isNotEmpty;
+    final available =
+        MediaQuery.sizeOf(context).height -
+        MediaQuery.viewInsetsOf(context).bottom;
+    final height = (available * 0.72).clamp(280.0, 620.0).toDouble();
+    return SizedBox(
+      height: height,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SheetHeader(
+            widget.title,
+            subtitle: widget.subtitle,
+            trailing: IconButton(
+              icon: const Icon(Icons.close),
+              onPressed: () => Navigator.of(context).pop(),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: TextField(
+              key: const Key('category-search'),
+              controller: _searchCtrl,
+              textInputAction: TextInputAction.search,
+              decoration: InputDecoration(
+                hintText: widget.isEmployee
+                    ? 'Search employees'
+                    : 'Search categories',
+                prefixIcon: const Icon(Icons.search, size: 20),
+                suffixIcon: _query.isEmpty
+                    ? null
+                    : IconButton(
+                        tooltip: 'Clear search',
+                        icon: const Icon(Icons.clear, size: 18),
+                        onPressed: () {
+                          _searchCtrl.clear();
+                          setState(() => _query = '');
+                        },
+                      ),
+              ),
+              onChanged: (value) => setState(() => _query = value),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Expanded(
+            child: filtered.isEmpty
+                ? SingleChildScrollView(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 20,
+                      vertical: 16,
+                    ),
+                    child: EmptyState(
+                      icon: Icons.search_off,
+                      title: 'No categories match',
+                      message: hasQuery
+                          ? 'Try another name or clear the search.'
+                          : (widget.isEmployee
+                                ? 'No employees yet. Add one below.'
+                                : 'No categories yet. Add one below.'),
+                    ),
+                  )
+                : ListView.builder(
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    itemCount: filtered.length,
+                    itemBuilder: (context, index) {
+                      final name = filtered[index];
+                      final selected = name == widget.selected;
+                      return ListTile(
+                        dense: true,
+                        leading: Icon(
+                          widget.isEmployee
+                              ? Icons.person_outline
+                              : Icons.sell_outlined,
+                          size: 20,
+                        ),
+                        title: Text(name),
+                        selected: selected,
+                        trailing: selected
+                            ? Icon(
+                                Icons.check,
+                                color: context.scheme.primary,
+                                size: 20,
+                              )
+                            : null,
+                        onTap: () => Navigator.of(context).pop(name),
+                      );
+                    },
+                  ),
+          ),
+          Divider(height: 1, color: context.scheme.outlineVariant),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(8, 4, 8, 10),
+            child: ListTile(
+              dense: true,
+              leading: Icon(
+                Icons.add_circle_outline,
+                size: 20,
+                color: context.scheme.primary,
+              ),
+              title: Text(
+                'New ${widget.isEmployee ? 'employee' : 'category'}',
+                style: TextStyle(
+                  color: context.scheme.primary,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              onTap: _create,
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
 
@@ -1003,8 +1198,9 @@ class _PreviewStat extends StatelessWidget {
   Widget build(BuildContext context) {
     return Expanded(
       child: Column(
-        crossAxisAlignment:
-            alignEnd ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+        crossAxisAlignment: alignEnd
+            ? CrossAxisAlignment.end
+            : CrossAxisAlignment.start,
         children: [
           Text(
             label.toUpperCase(),

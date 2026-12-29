@@ -1,19 +1,23 @@
 <p align="center">
-  <img src="assets/branding/icon.png" alt="BAS Mate app icon" width="128" height="128" />
+  <img src="assets/branding/icon.png" alt="OpenAusBAS app icon" width="128" height="128" />
 </p>
 
-# BAS Mate
+# OpenAusBAS
 
 [![latest release](https://img.shields.io/github/v/release/ThatPikaga/BAS-Mate?label=download&color=0A5A46)](https://github.com/ThatPikaga/BAS-Mate/releases/latest)
 [![PWA](https://img.shields.io/badge/PWA-offline--first-blue?logo=pwa)](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps)
 [![Flutter](https://img.shields.io/badge/Flutter-Android_%2B_Web-02569B?logo=flutter&logoColor=white)](https://flutter.dev)
+[![PySide6](https://img.shields.io/badge/Desktop-PySide6-41CD52?logo=qt&logoColor=white)](https://doc.qt.io/qtforpython-6/)
+[![Desktop companion](https://img.shields.io/badge/Desktop-OpenAusBAS--Desktop-1f9d78?logo=qt&logoColor=white)](https://github.com/ThatPikaga/OpenAusBAS)
 [![SQLite](https://img.shields.io/badge/SQLite-WASM_%2B_IndexedDB-003B57?logo=sqlite&logoColor=white)](https://sqlite.org)
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
 > Australian BAS, GST and PAYG bookkeeping that stays on your device. Your books
-> live in a plain SQLite `.qbs` file you own. No account, no upload, no
-> telemetry — the app makes exactly one network request, and only when you ask
-> it to.
+> live in a plain SQLite `.qbs` file you own. Local and offline by default — no
+> account, no subscription, no telemetry. The app only talks to the network when
+> you ask it to check for ATO rate updates, or when you connect your own Google
+> OAuth client for optional Google Drive backup/sync. [OpenAusBAS-Desktop](https://github.com/ThatPikaga/OpenAusBAS)
+> is the companion desktop app (PySide6, dark blue & gold icon).
 
 ---
 
@@ -23,8 +27,8 @@
 and serve the folder:
 
 ```bash
-unzip BAS-Mate-0.1.0-web.zip -d bas-mate
-cd bas-mate
+unzip OpenAusBAS-0.2.0-web.zip -d openausbas
+cd openausbas
 python3 -m http.server 8080      # then open http://localhost:8080
 ```
 
@@ -46,6 +50,11 @@ needed if you want to build it yourself — see
 **New here?** After it opens, tap **See it with demo data** for a full year of
 one person's books — every figure invented, nothing saved over your own file.
 
+**On your computer?** Get the companion desktop app,
+[OpenAusBAS-Desktop](https://github.com/ThatPikaga/OpenAusBAS), for Windows,
+macOS and Linux. It opens the same `.qbs` files and can sync with the phone
+through optional Google Drive backup.
+
 ---
 
 ## Table of Contents
@@ -55,6 +64,7 @@ one person's books — every figure invented, nothing saved over your own file.
 
 - [Features](#features)
 - [How to Use](#how-to-use)
+- [Screenshots](#screenshots)
 - [Customisation & Configuration](#customisation--configuration)
 - [Under the Hood](#under-the-hood)
 - [Tech Stack](#tech-stack)
@@ -80,6 +90,11 @@ one person's books — every figure invented, nothing saved over your own file.
 | **Australian tax treatment** | Cash-basis GST, business-use percentages, capital vs non-capital, GST-free / input-taxed / export, PAYG instalments (T1×T2, T7/T8/T9/T11), fuel tax credits, WET and LCT. |
 | **Automation** | BAS due-date countdown (28 Oct / 28 Feb / 28 Apr / 28 Jul), super dates, tax-invoice reminders over $82.50, duplicate detection, recurring bills, instant asset write-off notes. |
 | **Reports** | Profit & loss, GST summary, category breakdown, quarterly comparison, PAYG/super, CSV export for your accountant. |
+| **Category search** | Search the category list as you type when picking a category or managing categories. |
+| **Three UI layouts** | **Classic** (the default look), **Emerald** (green & gold), and **Compact** (denser), selectable in Settings. |
+| **Subtle sound effects** | Soft tap, success and delete chimes — on by default, with a **Sound effects** toggle in Settings. |
+| **Optional Google Drive backup & sync** | Connect your own Google OAuth client to sync your `.qbs` across phone and OpenAusBAS-Desktop through a hidden file in your own Drive. Auto-pulled on open and debounced auto-upload after changes, with conflict backups. Stays local if disconnected. See [`docs/CLOUD_SYNC.md`](docs/CLOUD_SYNC.md). |
+| **Desktop companion** | **[OpenAusBAS-Desktop](https://github.com/ThatPikaga/OpenAusBAS)** (Python, PySide6, dark blue & gold icon) for Windows, macOS and Linux shares the same `.qbs` file format and sync protocol. |
 | **You own the file** | A SQLite `.qbs` file, snapshotted automatically before the first change. One-tap backups, import and export. |
 | **Works offline** | ML Kit is bundled in the Android app; Tesseract.js is vendored into the web build. No CDN. |
 
@@ -116,9 +131,41 @@ Export a `.qbs` copy from **Settings → Data**. Browser and app storage can bot
 cleared by the browser, storage pressure, or an uninstall — so keep a copy
 somewhere real. Restore from **Settings → Backups**.
 
+There is also optional Google Drive backup/sync: connect your own Google OAuth
+client in **Settings → Cloud backup** to sync with OpenAusBAS-Desktop. It stays
+local if you leave it disconnected — see [`docs/CLOUD_SYNC.md`](docs/CLOUD_SYNC.md).
+
 </details>
 
 ---
+
+## Screenshots
+
+Captured from the deployed web/PWA build using the built-in demo data (all
+figures invented). The phone layout defaults to the **Classic** design; the
+other two layouts and cloud backup are in Settings.
+
+<table>
+  <tr>
+    <td width="33%"><img src="docs/screenshots/bas.png" alt="BAS screen with quarterly GST and PAYG figures"><br><sub><b>BAS</b> — quarterly or annual, with payment or refund</sub></td>
+    <td width="33%"><img src="docs/screenshots/records.png" alt="Records screen listing income transactions"><br><sub><b>Records</b> — income, expenses and wages</sub></td>
+    <td width="33%"><img src="docs/screenshots/reports.png" alt="Reports screen with profit and loss"><br><sub><b>Reports</b> — profit &amp; loss, GST and exports</sub></td>
+  </tr>
+  <tr>
+    <td width="33%"><img src="docs/screenshots/calculator.png" alt="BAS calculator screen with GST and PAYG fields"><br><sub><b>Calc</b> — GST, PAYG and what-if calculator</sub></td>
+    <td width="33%"><img src="docs/screenshots/categories.png" alt="Categories sheet with search field"><br><sub><b>Categories</b> — search 100+ categories as you type</sub></td>
+    <td width="33%"><img src="docs/screenshots/category-picker.png" alt="Category picker sheet with search field and filtered results"><br><sub><b>Category search</b> — pick expense, income or wage categories fast</sub></td>
+  </tr>
+  <tr>
+    <td width="33%"><img src="docs/screenshots/settings-appearance.png" alt="Settings screen showing layout choices and sound effects toggle"><br><sub><b>Settings</b> — Classic / Emerald / Compact layouts and sound</sub></td>
+    <td width="33%"><img src="docs/screenshots/settings-cloud.png" alt="Settings screen showing optional Google Drive cloud backup controls"><br><sub><b>Cloud backup</b> — optional Google Drive sync with your own OAuth client</sub></td>
+    <td width="33%"><img src="docs/screenshots/emerald.png" alt="BAS screen using the Emerald layout"><br><sub><b>Emerald layout</b> — green &amp; gold with floating navigation</sub></td>
+  </tr>
+</table>
+
+The screenshots are reproducible from the web build:
+`bash tools/build-web.sh`, serve `build/web`, and capture at a 393×851 phone
+viewport with the demo data loaded.
 
 ## Customisation & Configuration
 
@@ -182,6 +229,17 @@ the category tables and the month loop to change the story.
 
 `web/manifest.json` (name, theme `#0A5A46`, shortcuts), `web/icons/` (`Icon-192/512`
 plus maskable), `assets/branding/icon.png` (launcher), `web/index.html` (loader).
+The launcher icon is a gold kangaroo head with Southern Cross stars on a deep
+blue-teal rounded square, shared with the OpenAusBAS-Desktop companion.
+
+### 7. Cloud backup/sync (`docs/CLOUD_SYNC.md`)
+
+Off by default. Open **Settings → Cloud backup**, paste your own Google OAuth
+client ID, and connect. The app never ships a shared OAuth secret; each user
+supplies their own client ID (a builder can bake in a default with
+`--dart-define=GOOGLE_OAUTH_CLIENT_ID=...`). See
+[`docs/CLOUD_SYNC.md`](docs/CLOUD_SYNC.md) for the full Google Cloud setup,
+privacy notes and troubleshooting.
 
 ---
 
@@ -311,10 +369,12 @@ never registers its own):
 | Technology | Purpose |
 |------------|---------|
 | **Flutter / Dart 3.14** | One codebase for the Android app and the web build |
+| **PySide6 (Qt for Python)** | OpenAusBAS-Desktop companion app for Windows, macOS and Linux |
 | **Google ML Kit (Text Recognition v2)** | On-device OCR on Android, model bundled in the APK |
 | **Tesseract.js 6.0.1 + core 6.1.2** | OCR in the browser via WebAssembly, self-hosted |
 | **SQLite + SQLite WASM** | The `.qbs` ledger: real files on Android, WASM over IndexedDB on the web |
 | **Service Worker + Cache API** | Offline-first caching, hand-written (no Workbox) |
+| **Google Drive API (`drive.appdata`) + OAuth** | Optional per-user cloud backup/sync with OpenAusBAS-Desktop |
 | **Flutter web + CanvasKit (bundled)** | The app in the browser, no CDN |
 | **`python3` stdlib `tools/serve.py`** | Dependency-free HTTPS/HTTP server with a local CA |
 | **`flutter_test` + CDP headless Chrome** | 218 unit/widget tests, plus real-browser and SW checks |
@@ -329,6 +389,7 @@ never registers its own):
 ```text
 lib/
   core/                 BAS maths, money, ATO rules, automation (pure Dart)
+  services/             sound effects, Google Drive cloud sync (Flutter)
   data/
     qbs_database.dart   .qbs SQLite read/write
     au_categories.dart  164 categories, 248 merchants, 333 keywords
@@ -356,7 +417,8 @@ tools/
   test-web.sh           the web/PWA verification suite
   test-sw.mjs           service-worker contract tests (Node)
   cdp_check.mjs         headless Chrome: load, console, errors, screenshot
-docs/                   WEB.md (plain English), HOSTING.md (technical)
+docs/                   WEB.md, HOSTING.md, CLOUD_SYNC.md, screenshots/
+                        CLOUD_SYNC.md (your own Google Drive sync setup)
 test/                   9 files - BAS maths, database, parser, OCR, UI
 ```
 
@@ -368,7 +430,7 @@ test/                   9 files - BAS maths, database, parser, OCR, UI
 
 ```bash
 git clone https://github.com/ThatPikaga/BAS-Mate.git
-cd BAS-Mate
+cd BAS-Mate                      # repository keeps its original name; the app is OpenAusBAS
 flutter pub get
 flutter test                    # 218 tests
 flutter analyze                 # clean
@@ -407,8 +469,8 @@ ephemeral, and the app keeps working offline once installed.
 | **Android (APK)** | Bundled ML Kit — OCR works in airplane mode, first run included. |
 | **Android (PWA)** | Chrome generates a WebAPK: own icon and splash screen. |
 | **iOS (PWA only)** | Safari → **Share → Add to Home Screen**; `apple-mobile-web-app-*` meta tags hide Safari UI and respect safe-area insets. No native iOS build. |
-| **Linux desktop** | `linux/` compiles for development; OCR reports unavailable rather than failing silently. |
-| **Offline** | Cache-first service worker after the first visit; ledger persists in SQLite (files on Android, WASM + IndexedDB on web). |
+| **Linux desktop** | `linux/` compiles for development; OCR reports unavailable rather than failing silently. The full desktop companion is **OpenAusBAS-Desktop** (PySide6). |
+| **Offline** | Cache-first service worker after the first visit; ledger persists in SQLite (files on Android, WASM + IndexedDB on web). Optional Google Drive sync stays off until you connect your own OAuth client. |
 | **Browsers** | Android — Chrome, Samsung Internet, Edge (install prompt supported). iOS — Safari only for installation. Desktop — Chrome, for device emulation. |
 
 ---

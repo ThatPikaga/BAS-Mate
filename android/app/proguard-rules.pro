@@ -1,4 +1,4 @@
-# BAS Mate — R8 / ProGuard rules for the release APK.
+# OpenAusBAS — R8 / ProGuard rules for the release APK.
 #
 # The google_mlkit_text_recognition plugin can drive Chinese, Devanagari,
 # Japanese and Korean recognisers as well as Latin. We only ever ask for the

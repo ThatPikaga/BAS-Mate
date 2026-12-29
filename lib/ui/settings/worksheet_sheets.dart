@@ -359,7 +359,7 @@ class _DataFileTile extends StatelessWidget {
                         context,
                         title: 'Delete this data file?',
                         message:
-                            '$name will be removed from BAS Mate. If anything else '
+                            '$name will be removed from OpenAusBAS. If anything else '
                             'uses the file, it is not affected.',
                       );
                       if (ok) {

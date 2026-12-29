@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:flutter/services.dart' show PlatformException;
 import 'package:material_ui/material_ui.dart';
 
 import '../core/automation.dart' as automation;
@@ -10,6 +12,8 @@ import '../receipts/categoriser.dart';
 import '../receipts/decision.dart';
 import '../receipts/models.dart';
 import '../receipts/receipt_parser.dart';
+import '../services/cloud_sync.dart';
+import '../services/sound_service.dart';
 import 'app_config.dart';
 import 'au_categories.dart';
 import 'app_paths.dart';
@@ -35,6 +39,14 @@ class AppController extends ChangeNotifier {
   Set<int> _attachedExpenseIds = {};
   bool _initialised = false;
   String? _lastError;
+
+  final SoundService _soundService = SoundService();
+  Timer? _cloudSyncTimer;
+  GoogleDriveAuth? _cloudAuth;
+  bool _cloudBusy = false;
+  String? _cloudEmail;
+  String? _cloudError;
+  bool _disposed = false;
 
   List<Map<String, Object?>> _income = [];
   List<Map<String, Object?>> _expenses = [];
@@ -64,6 +76,268 @@ class AppController extends ChangeNotifier {
         'dark' => ThemeMode.dark,
         _ => ThemeMode.system,
       };
+
+  // ---- layout / sound --------------------------------------------------
+  AppLayout get layout => appLayoutFromKey(config.layout);
+
+  void setLayout(AppLayout layout) {
+    config.layout = layout.key;
+    unawaited(config.save(paths));
+    notifyListeners();
+  }
+
+  bool get soundEffectsEnabled => config.soundEffects;
+
+  void setSoundEffects(bool enabled) {
+    config.soundEffects = enabled;
+    unawaited(config.save(paths));
+    notifyListeners();
+  }
+
+  void playSound(AppSound sound) {
+    if (!config.soundEffects) return;
+    unawaited(_soundService.play(sound));
+  }
+
+  // ---- Google Drive cloud sync ---------------------------------------
+  bool get cloudConnected => config.cloudConnected;
+  bool get cloudBusy => _cloudBusy;
+  bool get cloudAutoSync => config.cloudAutoSync;
+  String? get cloudEmail => _cloudEmail;
+  String? get cloudError => _cloudError;
+  String? get cloudLastSyncAt => config.cloudLastSyncAt;
+
+  String get googleClientId => config.googleClientId.isNotEmpty
+      ? config.googleClientId
+      : defaultGoogleClientId;
+
+  Future<void> connectCloud({required String clientId}) async {
+    final trimmed = clientId.trim();
+    if (trimmed.isEmpty) {
+      _cloudError = 'Enter a Google OAuth client ID';
+      config.cloudConnected = false;
+      await config.save(paths);
+      if (!_disposed) notifyListeners();
+      return;
+    }
+    _cloudBusy = true;
+    _cloudError = null;
+    config.googleClientId = trimmed;
+    notifyListeners();
+    var connected = false;
+    try {
+      await config.save(paths);
+      final auth = GoogleDriveAuth();
+      final session = await auth.connect(trimmed);
+      if (session.accessToken.isEmpty) {
+        throw const CloudSyncException(
+            'Google sign-in did not return an access token');
+      }
+      _cloudAuth = auth;
+      _cloudEmail = session.email ?? session.displayName;
+      config.cloudConnected = true;
+      _cloudError = null;
+      await config.save(paths);
+      connected = true;
+    } catch (error) {
+      _cloudAuth = null;
+      _cloudEmail = null;
+      config.cloudConnected = false;
+      _cloudError = _friendlyCloudError(error);
+      await config.save(paths);
+    } finally {
+      _cloudBusy = false;
+      if (!_disposed) notifyListeners();
+    }
+    if (connected && !_disposed) {
+      await syncCloudNow();
+    }
+  }
+
+  Future<void> disconnectCloud() async {
+    _cloudSyncTimer?.cancel();
+    _cloudSyncTimer = null;
+    final auth = _cloudAuth ?? GoogleDriveAuth();
+    try {
+      await auth.signOut();
+    } catch (_) {
+      // Local state is still cleared even if the plugin cannot sign out.
+    }
+    _cloudAuth = null;
+    _cloudEmail = null;
+    _cloudError = null;
+    config.cloudConnected = false;
+    // Forget the sync markers too, so reconnecting (possibly to a different
+    // Google account) starts from the safe first-connect comparison instead of
+    // assuming the old account's remote revision is still ours.
+    config.cloudLastRemoteTime = null;
+    config.cloudLastLocalHash = null;
+    config.cloudLastSyncAt = null;
+    await config.save(paths);
+    if (!_disposed) notifyListeners();
+  }
+
+  Future<void> syncCloudNow() async {
+    if (_disposed || _cloudBusy) return;
+    _cloudBusy = true;
+    _cloudError = null;
+    notifyListeners();
+    var closedForPull = false;
+    try {
+      final auth = await _ensureCloudAuth();
+      if (auth == null) {
+        throw const CloudSyncException('Google Drive is not connected');
+      }
+      final localPath = _activePath ?? paths.defaultQbsPath;
+      final drive = GoogleDriveClient(tokenProvider: auth.accessToken);
+      final engine = CloudSyncEngine(
+        fs: paths.fs,
+        drive: drive,
+        localPath: localPath,
+        backupsDir: paths.backupsDir,
+        tempDir: paths.tempDir,
+        uploadSnapshot: _cloudSnapshotBytes,
+        beforeReplace: () async {
+          final db = _db;
+          if (db != null) {
+            try {
+              final active = _activePath;
+              if (active != null && paths.fs.exists(active)) {
+                db.backup();
+              }
+            } catch (_) {
+              // A safety backup is best-effort before replacing the file.
+            }
+            db.close();
+            _db = null;
+          }
+          closedForPull = true;
+        },
+      );
+      final result = await engine.sync(
+        remoteTime: config.cloudLastRemoteTime,
+        localHash: config.cloudLastLocalHash,
+      );
+      if (_disposed) return;
+      if (result.pulled) {
+        if (_db != null) {
+          _db!.close();
+          _db = null;
+        }
+        _open(localPath);
+        _lastError = null;
+      } else if (closedForPull && _db == null) {
+        _open(localPath);
+      }
+      config.cloudLastRemoteTime = result.state.remoteTime;
+      config.cloudLastLocalHash = result.state.localHash;
+      config.cloudLastSyncAt = DateTime.now().toIso8601String();
+      _cloudError = null;
+      await config.save(paths);
+    } catch (error) {
+      _cloudError = _friendlyCloudError(error);
+      if (closedForPull && _db == null && !_disposed) {
+        try {
+          final localPath = _activePath ?? paths.defaultQbsPath;
+          if (paths.fs.exists(localPath)) _open(localPath);
+        } catch (_) {
+          // Keep the readable cloud error; the local file remains intact.
+        }
+      }
+    } finally {
+      _cloudBusy = false;
+      if (!_disposed) notifyListeners();
+    }
+  }
+
+  void setCloudAutoSync(bool enabled) {
+    config.cloudAutoSync = enabled;
+    if (!enabled) {
+      _cloudSyncTimer?.cancel();
+      _cloudSyncTimer = null;
+    }
+    unawaited(config.save(paths));
+    notifyListeners();
+    if (enabled && config.cloudConnected) {
+      _scheduleCloudSync();
+    }
+  }
+
+  void setGoogleClientId(String clientId) {
+    config.googleClientId = clientId.trim();
+    unawaited(config.save(paths));
+    notifyListeners();
+  }
+
+  Future<GoogleDriveAuth?> _ensureCloudAuth() async {
+    final existing = _cloudAuth;
+    if (existing != null) return existing;
+    if (!config.cloudConnected) return null;
+    final clientId = googleClientId;
+    if (clientId.isEmpty) return null;
+    final auth = GoogleDriveAuth();
+    final session = await auth.restoreSilently(clientId);
+    if (session == null || session.accessToken.isEmpty) return null;
+    _cloudAuth = auth;
+    _cloudEmail = session.email ?? session.displayName;
+    return auth;
+  }
+
+  Future<void> _restoreCloudSession() async {
+    final clientId = googleClientId;
+    if (clientId.isEmpty) return;
+    try {
+      final auth = GoogleDriveAuth();
+      final session = await auth.restoreSilently(clientId);
+      if (_disposed || session == null || session.accessToken.isEmpty) return;
+      _cloudAuth = auth;
+      _cloudEmail = session.email ?? session.displayName;
+      notifyListeners();
+      if (config.cloudConnected && config.cloudAutoSync) {
+        await syncCloudNow();
+      }
+    } catch (_) {
+      // Startup must never fail because Google sign-in is unavailable.
+    }
+  }
+
+  Future<Uint8List> _cloudSnapshotBytes() async {
+    final db = _db;
+    if (db == null) {
+      final path = _activePath;
+      if (path != null && paths.fs.exists(path)) {
+        return paths.fs.readBytes(path);
+      }
+      throw const CloudSyncException('No local ledger is open to upload');
+    }
+    final snapshot = db.backup();
+    try {
+      return paths.fs.readBytes(snapshot);
+    } finally {
+      paths.fs.delete(snapshot);
+    }
+  }
+
+  void _scheduleCloudSync() {
+    if (_disposed || !config.cloudConnected || !config.cloudAutoSync) return;
+    _cloudSyncTimer?.cancel();
+    _cloudSyncTimer = Timer(const Duration(milliseconds: 1200), () {
+      _cloudSyncTimer = null;
+      if (_disposed) return;
+      unawaited(syncCloudNow());
+    });
+  }
+
+  String _friendlyCloudError(Object error) {
+    if (error is CloudSyncException) return error.message;
+    if (error is PlatformException) {
+      return error.message ?? 'Google sign-in failed (${error.code})';
+    }
+    final text = error.toString();
+    return text.startsWith('Exception: ')
+        ? text.substring('Exception: '.length)
+        : text;
+  }
 
   List<Map<String, Object?>> get income => List.unmodifiable(_income);
   List<Map<String, Object?>> get expenses => List.unmodifiable(_expenses);
@@ -136,6 +410,7 @@ class AppController extends ChangeNotifier {
     final db = _requireDb();
     final added = db.seedPresetCategories(ws);
     _reloadData();
+    _scheduleCloudSync();
     return added;
   }
 
@@ -144,6 +419,7 @@ class AppController extends ChangeNotifier {
     _guard(() {
       _requireDb().setAttachment(_requireWorksheet(), kind, rowId, bytes);
       _reloadData();
+      _scheduleCloudSync();
     });
   }
 
@@ -261,6 +537,7 @@ class AppController extends ChangeNotifier {
         );
       }
       _reloadData();
+      _scheduleCloudSync();
     });
     return rowId;
   }
@@ -273,6 +550,7 @@ class AppController extends ChangeNotifier {
       db.setAttachment(ws, 'expenses', rowId, null);
       db.deleteTransaction(ws, 'expenses', rowId);
       _reloadData();
+      _scheduleCloudSync();
     });
   }
 
@@ -332,6 +610,9 @@ class AppController extends ChangeNotifier {
     }
     _initialised = true;
     notifyListeners();
+    if (config.cloudConnected) {
+      unawaited(_restoreCloudSession());
+    }
   }
 
   String _friendlyError(Object error) {
@@ -424,7 +705,9 @@ class AppController extends ChangeNotifier {
     bool copyCategories = true,
   }) async {
     var target = paths.defaultQbsPath;
-    if (paths.fs.exists(target)) target = paths.uniqueDataPath('BAS Mate.qbs');
+    if (paths.fs.exists(target)) {
+      target = paths.uniqueDataPath('OpenAusBAS.qbs');
+    }
     final db = QbsDatabase.open(
       target,
       readOnly: false,
@@ -449,6 +732,7 @@ class AppController extends ChangeNotifier {
     _open(target);
     _lastError = null;
     notifyListeners();
+    _scheduleCloudSync();
   }
 
   Worksheet createWorksheet({
@@ -469,6 +753,7 @@ class AppController extends ChangeNotifier {
     if (copyCategories) db.seedPresetCategories(created);
     _worksheets = db.worksheets();
     openWorksheet(created);
+    _scheduleCloudSync();
     return created;
   }
 
@@ -477,6 +762,7 @@ class AppController extends ChangeNotifier {
     final created = db.duplicateWorksheet(ws);
     _worksheets = db.worksheets();
     openWorksheet(created);
+    _scheduleCloudSync();
     return created;
   }
 
@@ -495,10 +781,12 @@ class AppController extends ChangeNotifier {
       _warnings = [];
       _annualCheck = null;
       notifyListeners();
+      _scheduleCloudSync();
       return;
     }
     final next = _worksheets.reduce((a, b) => a.taxYear >= b.taxYear ? a : b);
     openWorksheet(next);
+    _scheduleCloudSync();
   }
 
   // ---- importing / switching / deleting files --------------------------
@@ -514,6 +802,7 @@ class AppController extends ChangeNotifier {
           fileName.isEmpty ? 'Imported.qbs' : fileName);
       fs.writeBytes(destination, bytes);
       openFile(destination);
+      _scheduleCloudSync();
       return found.length;
     } finally {
       fs.delete(temp);
@@ -548,6 +837,7 @@ class AppController extends ChangeNotifier {
     _open(active);
     _lastError = null;
     notifyListeners();
+    _scheduleCloudSync();
   }
 
   void deleteDataFile(AppFile file) {
@@ -576,6 +866,7 @@ class AppController extends ChangeNotifier {
       config.save(paths);
     }
     notifyListeners();
+    _scheduleCloudSync();
   }
 
   String _stem(String path) {
@@ -590,6 +881,7 @@ class AppController extends ChangeNotifier {
       _requireDb().addTransaction(_requireWorksheet(), kind, data);
       _reloadData();
     });
+    _scheduleCloudSync();
     return _db?.lastBackupPath;
   }
 
@@ -600,6 +892,7 @@ class AppController extends ChangeNotifier {
           .updateTransaction(_requireWorksheet(), kind, rowId, data);
       _reloadData();
     });
+    _scheduleCloudSync();
   }
 
   void deleteTransaction(String kind, int rowId) {
@@ -607,6 +900,7 @@ class AppController extends ChangeNotifier {
       _requireDb().deleteTransaction(_requireWorksheet(), kind, rowId);
       _reloadData();
     });
+    _scheduleCloudSync();
   }
 
   void addCategory(Map<String, Object?> data) {
@@ -614,6 +908,7 @@ class AppController extends ChangeNotifier {
       _requireDb().addCategory(_requireWorksheet(), data);
       _reloadData();
     });
+    _scheduleCloudSync();
   }
 
   int updateCategory(int rowId, Map<String, Object?> data) {
@@ -623,6 +918,7 @@ class AppController extends ChangeNotifier {
           .updateCategory(_requireWorksheet(), rowId, data);
       _reloadData();
     });
+    _scheduleCloudSync();
     return updated;
   }
 
@@ -631,6 +927,7 @@ class AppController extends ChangeNotifier {
       _requireDb().deleteCategory(_requireWorksheet(), rowId);
       _reloadData();
     });
+    _scheduleCloudSync();
   }
 
   double extraValue(String label, int quarter) {
@@ -647,6 +944,7 @@ class AppController extends ChangeNotifier {
       });
       _reloadData();
     });
+    _scheduleCloudSync();
   }
 
   // ---- derived data ----------------------------------------------------
@@ -813,6 +1111,10 @@ class AppController extends ChangeNotifier {
 
   @override
   void dispose() {
+    _disposed = true;
+    _cloudSyncTimer?.cancel();
+    _cloudSyncTimer = null;
+    _soundService.dispose();
     _db?.close();
     super.dispose();
   }

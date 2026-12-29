@@ -1,4 +1,4 @@
-/* BAS Mate service worker - offline-first, dependency free.
+/* OpenAusBAS service worker - offline-first, dependency free.
  *
  * We build the app with `--pwa-strategy=none`, so this file is the only service
  * worker. It is copied verbatim from web/sw.js into build/web/sw.js.
@@ -107,10 +107,10 @@ function safePut(event, cacheName, request, response) {
 function offlineResponse() {
   var body = '<!DOCTYPE html><html lang="en-AU"><head><meta charset="utf-8">' +
     '<meta name="viewport" content="width=device-width, initial-scale=1">' +
-    '<title>BAS Mate - offline</title></head><body style="margin:0;padding:32px;' +
+    '<title>OpenAusBAS - offline</title></head><body style="margin:0;padding:32px;' +
     'font:16px/1.6 -apple-system,Segoe UI,Roboto,sans-serif;background:#EEF5F4;color:#0E1F1A">' +
-    '<h1 style="color:#0A5A46;font-size:22px">BAS Mate is offline</h1>' +
-    '<p>This page has not been cached yet. Reconnect to the computer hosting BAS Mate ' +
+    '<h1 style="color:#0A5A46;font-size:22px">OpenAusBAS is offline</h1>' +
+    '<p>This page has not been cached yet. Reconnect to the computer hosting OpenAusBAS ' +
     '(or the internet, if it is hosted online) and reload.</p></body></html>';
   return new Response(body, {
     status: 200,

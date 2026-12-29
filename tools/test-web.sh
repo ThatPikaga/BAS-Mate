@@ -66,8 +66,8 @@ wait_for_url() {
 FAKE="$TMP/web"
 mkdir -p "$FAKE/tesseract" "$FAKE/assets" "$FAKE/icons"
 printf '// fake app\n' >"$FAKE/main.dart.js"
-printf '<!doctype html><meta charset=utf-8><title>BAS Mate fake</title>\n' >"$FAKE/index.html"
-printf '{"name":"BAS Mate"}\n' >"$FAKE/manifest.json"
+printf '<!doctype html><meta charset=utf-8><title>OpenAusBAS fake</title>\n' >"$FAKE/index.html"
+printf '{"name":"OpenAusBAS"}\n' >"$FAKE/manifest.json"
 printf '// fake service worker\n' >"$FAKE/sw.js"
 printf 'fake wasm' >"$FAKE/sqlite3.wasm"
 printf 'fake ocr\n' >"$FAKE/tesseract/tesseract.min.js"
@@ -148,7 +148,7 @@ assert any(i.get("purpose") == "maskable" for i in manifest["icons"]), "maskable
 assert any(i["sizes"] == "512x512" for i in manifest["icons"]), "512px icon required"
 
 html = (web / "index.html").read_text()
-for needle in ("<title>BAS Mate</title>", 'rel="manifest"', 'name="theme-color"',
+for needle in ("<title>OpenAusBAS</title>", 'rel="manifest"', 'name="theme-color"',
                "apple-mobile-web-app-capable", "viewport-fit=cover",
                "beforeinstallprompt", "basMateInstallPrompt", "basMateIsStandalone",
                "serviceWorker.register('sw.js')", "flutter_bootstrap.js",
@@ -247,7 +247,7 @@ if [ "$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$HTTP_PORT/nope
 else
   fail "unknown files must 404"
 fi
-if curl -s "http://127.0.0.1:$HTTP_PORT/?screen=bas" | grep -q 'BAS Mate fake'; then
+if curl -s "http://127.0.0.1:$HTTP_PORT/?screen=bas" | grep -q 'OpenAusBAS fake'; then
   pass "extension-less deep link falls back to index.html"
 else
   fail "deep link must serve index.html"
@@ -345,8 +345,8 @@ else
   fail "web/index.html is not served"
 fi
 SHELL_HTML="$(curl -s "http://127.0.0.1:$SHELL_PORT/index.html")"
-if printf '%s' "$SHELL_HTML" | grep -q '<title>BAS Mate</title>'; then
-  pass "the shell has the BAS Mate title"
+if printf '%s' "$SHELL_HTML" | grep -q '<title>OpenAusBAS</title>'; then
+  pass "the shell has the OpenAusBAS title"
 else
   fail "the shell title is wrong"
 fi

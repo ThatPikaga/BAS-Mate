@@ -1,4 +1,4 @@
-// BAS Mate web bootstrap.
+// OpenAusBAS web bootstrap.
 //
 // This file is a template: `flutter build web` substitutes the two placeholder
 // lines below before copying it to build/web/flutter_bootstrap.js - the first
@@ -26,7 +26,7 @@
 
   function fail(error) {
     if (window.console && console.error) {
-      console.error('BAS Mate: engine failed to start', error);
+      console.error('OpenAusBAS: engine failed to start', error);
     }
     if (window.basMateShowStartError) {
       window.basMateShowStartError(error && (error.message || String(error)) || '');

@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/app_config.dart';
+
 /// Colours carried over from the desktop OpenAusBAS palette: warm paper,
 /// deep ink and a eucalyptus green. Dark mode keeps the same accents on navy.
 class BasTint extends ThemeExtension<BasTint> {
@@ -81,6 +83,48 @@ class BasTint extends ThemeExtension<BasTint> {
     bad: Color(0xFFFF8A80),
     sunken: Color(0xFF10161C),
     heroStart: Color(0xFF1B7A5D),
+    heroEnd: Color(0xFF0A3A2C),
+    heroInk: Color(0xFFECF7F1),
+  );
+
+  static const emeraldLight = BasTint(
+    income: Color(0xFFE4F3EC),
+    incomeHead: Color(0xFFBEDFCE),
+    expense: Color(0xFFFBF1E2),
+    expenseHead: Color(0xFFF0DDB8),
+    wages: Color(0xFFFBF5DC),
+    wagesHead: Color(0xFFF3E2A6),
+    bas: Color(0xFFE8EEF3),
+    basHead: Color(0xFFC1D2E2),
+    reports: Color(0xFFEAF2EC),
+    reportsHead: Color(0xFFC4DBCC),
+    warningBg: Color(0xFFF6E2A8),
+    warningFg: Color(0xFF5E4200),
+    ok: Color(0xFF0A6B4F),
+    bad: Color(0xFFB3261E),
+    sunken: Color(0xFFEFF3EE),
+    heroStart: Color(0xFF0F8A66),
+    heroEnd: Color(0xFF0A5A46),
+    heroInk: Color(0xFFFFFDF8),
+  );
+
+  static const emeraldDark = BasTint(
+    income: Color(0xFF102A22),
+    incomeHead: Color(0xFF174234),
+    expense: Color(0xFF2C2418),
+    expenseHead: Color(0xFF3E321E),
+    wages: Color(0xFF2B2818),
+    wagesHead: Color(0xFF3A3520),
+    bas: Color(0xFF1A2530),
+    basHead: Color(0xFF283B50),
+    reports: Color(0xFF152822),
+    reportsHead: Color(0xFF214136),
+    warningBg: Color(0xFF4B3A16),
+    warningFg: Color(0xFFFFE2A0),
+    ok: Color(0xFF5FD39A),
+    bad: Color(0xFFFF8A80),
+    sunken: Color(0xFF0F1814),
+    heroStart: Color(0xFF168B68),
     heroEnd: Color(0xFF0A3A2C),
     heroInk: Color(0xFFECF7F1),
   );
@@ -207,30 +251,104 @@ const _dark = _Palette(
   inputBg: Color(0xFF121920),
 );
 
-ThemeData basTheme(Brightness brightness) {
+const _emeraldLight = _Palette(
+  bg: Color(0xFFF4F6F2),
+  surface: Color(0xFFFFFFFF),
+  surfaceAlt: Color(0xFFEEF3ED),
+  text: Color(0xFF15251F),
+  muted: Color(0xFF5C6E65),
+  border: Color(0xFFD2DDD4),
+  borderSoft: Color(0xFFE0E8E1),
+  accent: Color(0xFF0A6B4F),
+  accentDark: Color(0xFF084F3B),
+  inputBg: Color(0xFFFFFFFF),
+);
+
+const _emeraldDark = _Palette(
+  bg: Color(0xFF0F1714),
+  surface: Color(0xFF16221D),
+  surfaceAlt: Color(0xFF1B2A24),
+  text: Color(0xFFE8F0EB),
+  muted: Color(0xFF9FB3A8),
+  border: Color(0xFF31453B),
+  borderSoft: Color(0xFF25352D),
+  accent: Color(0xFF35B98B),
+  accentDark: Color(0xFF1F8A66),
+  inputBg: Color(0xFF111C17),
+);
+
+TextTheme _scaledTextTheme(TextTheme t, double factor) {
+  TextStyle? scale(TextStyle? style) => style?.copyWith(
+    fontSize: style.fontSize == null ? null : style.fontSize! * factor,
+  );
+  return t.copyWith(
+    displayLarge: scale(t.displayLarge),
+    displayMedium: scale(t.displayMedium),
+    displaySmall: scale(t.displaySmall),
+    headlineLarge: scale(t.headlineLarge),
+    headlineMedium: scale(t.headlineMedium),
+    headlineSmall: scale(t.headlineSmall),
+    titleLarge: scale(t.titleLarge),
+    titleMedium: scale(t.titleMedium),
+    titleSmall: scale(t.titleSmall),
+    bodyLarge: scale(t.bodyLarge),
+    bodyMedium: scale(t.bodyMedium),
+    bodySmall: scale(t.bodySmall),
+    labelLarge: scale(t.labelLarge),
+    labelMedium: scale(t.labelMedium),
+    labelSmall: scale(t.labelSmall),
+  );
+}
+
+ThemeData basTheme(
+  Brightness brightness, {
+  AppLayout layout = AppLayout.classic,
+}) {
   final dark = brightness == Brightness.dark;
-  final p = dark ? _dark : _light;
-  final tint = dark ? BasTint.dark : BasTint.light;
+  final classic = layout == AppLayout.classic;
+  final compact = layout == AppLayout.compact;
+  final emerald = layout == AppLayout.emerald;
+  final _Palette p = classic
+      ? (dark ? _dark : _light)
+      : (dark ? _emeraldDark : _emeraldLight);
+  final BasTint tint = classic
+      ? (dark ? BasTint.dark : BasTint.light)
+      : (dark ? BasTint.emeraldDark : BasTint.emeraldLight);
+
+  final cardRadius = classic ? 20.0 : (compact ? 14.0 : 26.0);
+  final fieldRadius = classic ? 14.0 : (compact ? 10.0 : 16.0);
+  final buttonRadius = classic ? 14.0 : (compact ? 10.0 : 16.0);
+  final chipRadius = classic ? 12.0 : (compact ? 8.0 : 14.0);
+  final smallRadius = classic ? 12.0 : (compact ? 8.0 : 14.0);
+  final dialogRadius = classic ? 24.0 : (compact ? 18.0 : 28.0);
+  final sheetRadius = classic ? 26.0 : (compact ? 18.0 : 32.0);
+  final listTileRadius = classic ? 14.0 : (compact ? 10.0 : 18.0);
+  final snackRadius = classic ? 14.0 : (compact ? 10.0 : 16.0);
+  final gold = dark ? const Color(0xFFD4A64A) : const Color(0xFFC8962E);
 
   final scheme = ColorScheme(
     brightness: brightness,
     primary: p.accent,
-    onPrimary: dark ? const Color(0xFF04241B) : const Color(0xFFFFFFFF),
-    primaryContainer:
-        dark ? const Color(0xFF1B4A3C) : const Color(0xFFD5EDE3),
-    onPrimaryContainer:
-        dark ? const Color(0xFFB8F0D9) : const Color(0xFF0A5A46),
-    secondary: p.accentDark,
+    onPrimary: dark && classic
+        ? const Color(0xFF04241B)
+        : const Color(0xFFFFFFFF),
+    primaryContainer: classic
+        ? (dark ? const Color(0xFF1B4A3C) : const Color(0xFFD5EDE3))
+        : (dark ? const Color(0xFF113A2C) : const Color(0xFFD7EEE1)),
+    onPrimaryContainer: classic
+        ? (dark ? const Color(0xFFB8F0D9) : const Color(0xFF0A5A46))
+        : (dark ? const Color(0xFFB9F0D8) : const Color(0xFF0A4D3A)),
+    secondary: classic ? p.accentDark : gold,
     onSecondary: const Color(0xFFFFFFFF),
-    secondaryContainer:
-        dark ? const Color(0xFF24343D) : const Color(0xFFEFE6D5),
+    secondaryContainer: classic
+        ? (dark ? const Color(0xFF24343D) : const Color(0xFFEFE6D5))
+        : (dark ? const Color(0xFF3B3220) : const Color(0xFFF4E8CE)),
     onSecondaryContainer: p.text,
-    tertiary: const Color(0xFFD99A3E),
-    onTertiary: const Color(0xFF241703),
+    tertiary: classic ? const Color(0xFFD99A3E) : p.accentDark,
+    onTertiary: classic ? const Color(0xFF241703) : const Color(0xFFFFFFFF),
     error: tint.bad,
     onError: const Color(0xFFFFFFFF),
-    errorContainer:
-        dark ? const Color(0xFF4A201C) : const Color(0xFFFBDAD7),
+    errorContainer: dark ? const Color(0xFF4A201C) : const Color(0xFFFBDAD7),
     onErrorContainer: dark ? const Color(0xFFFFDAD6) : const Color(0xFF7A1710),
     surface: p.surface,
     onSurface: p.text,
@@ -260,7 +378,7 @@ ThemeData basTheme(Brightness brightness) {
     fontFamily: 'Manrope',
   );
 
-  final text = base.textTheme
+  var text = base.textTheme
       .apply(fontFamily: 'Manrope', bodyColor: p.text, displayColor: p.text)
       .copyWith(
         displayLarge: base.textTheme.displayLarge?.copyWith(
@@ -352,12 +470,13 @@ ThemeData basTheme(Brightness brightness) {
           color: p.muted,
         ),
       );
+  if (compact) text = _scaledTextTheme(text, 0.9);
 
   return base.copyWith(
     textTheme: text,
     extensions: [tint],
     splashFactory: InkSparkle.splashFactory,
-    visualDensity: VisualDensity.standard,
+    visualDensity: compact ? VisualDensity.compact : VisualDensity.standard,
     appBarTheme: AppBarTheme(
       backgroundColor: p.bg,
       surfaceTintColor: Colors.transparent,
@@ -370,37 +489,44 @@ ThemeData basTheme(Brightness brightness) {
     cardTheme: CardThemeData(
       color: p.surface,
       surfaceTintColor: Colors.transparent,
-      elevation: 0,
+      shadowColor: emerald
+          ? (dark
+                ? Colors.black.withValues(alpha: 0.45)
+                : const Color(0x160A6B4F))
+          : null,
+      elevation: emerald ? 1.5 : 0,
       margin: EdgeInsets.zero,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(cardRadius),
         side: BorderSide(color: p.borderSoft),
       ),
     ),
     dividerTheme: DividerThemeData(
       color: p.borderSoft,
-      thickness: 1,
+      thickness: compact ? 0.6 : 1,
       space: 1,
     ),
     navigationBarTheme: NavigationBarThemeData(
       backgroundColor: p.surface,
       surfaceTintColor: Colors.transparent,
       indicatorColor: p.accent.withValues(alpha: dark ? 0.26 : 0.16),
-      height: 70,
+      height: compact ? 56 : 70,
       elevation: 0,
-      labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+      labelBehavior: compact
+          ? NavigationDestinationLabelBehavior.onlyShowSelected
+          : NavigationDestinationLabelBehavior.alwaysShow,
       labelTextStyle: WidgetStateProperty.resolveWith((states) {
         final selected = states.contains(WidgetState.selected);
         return text.labelMedium!.copyWith(
           color: selected ? p.accent : p.muted,
           fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-          fontSize: 11.5,
+          fontSize: compact ? 10.3 : 11.5,
         );
       }),
       iconTheme: WidgetStateProperty.resolveWith((states) {
         final selected = states.contains(WidgetState.selected);
         return IconThemeData(
-          size: 23,
+          size: compact ? 21 : 23,
           color: selected ? p.accent : p.muted,
         );
       }),
@@ -408,27 +534,29 @@ ThemeData basTheme(Brightness brightness) {
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: p.inputBg,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+      contentPadding: compact
+          ? const EdgeInsets.symmetric(horizontal: 12, vertical: 11)
+          : const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
       hintStyle: text.bodyMedium!.copyWith(color: p.muted),
       labelStyle: text.bodyMedium!.copyWith(color: p.muted),
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(fieldRadius),
         borderSide: BorderSide(color: p.border),
       ),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(fieldRadius),
         borderSide: BorderSide(color: p.border),
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(fieldRadius),
         borderSide: BorderSide(color: p.accent, width: 1.6),
       ),
       errorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(fieldRadius),
         borderSide: BorderSide(color: tint.bad),
       ),
       focusedErrorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(fieldRadius),
         borderSide: BorderSide(color: tint.bad, width: 1.6),
       ),
     ),
@@ -436,28 +564,41 @@ ThemeData basTheme(Brightness brightness) {
       style: FilledButton.styleFrom(
         backgroundColor: p.accent,
         foregroundColor: scheme.onPrimary,
-        minimumSize: const Size(0, 50),
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 13),
+        minimumSize: Size(0, compact ? 44 : 50),
+        padding: compact
+            ? const EdgeInsets.symmetric(horizontal: 16, vertical: 10)
+            : const EdgeInsets.symmetric(horizontal: 20, vertical: 13),
         textStyle: text.labelLarge!.copyWith(fontWeight: FontWeight.w800),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(buttonRadius),
+        ),
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
         foregroundColor: p.text,
-        minimumSize: const Size(0, 48),
-        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+        minimumSize: Size(0, compact ? 42 : 48),
+        padding: compact
+            ? const EdgeInsets.symmetric(horizontal: 16, vertical: 10)
+            : const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
         side: BorderSide(color: p.border),
         textStyle: text.labelLarge,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(buttonRadius),
+        ),
       ),
     ),
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(
         foregroundColor: p.accentDark,
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        padding: EdgeInsets.symmetric(
+          horizontal: compact ? 10 : 12,
+          vertical: compact ? 8 : 10,
+        ),
         textStyle: text.labelLarge,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(smallRadius),
+        ),
       ),
     ),
     iconButtonTheme: IconButtonThemeData(
@@ -473,18 +614,26 @@ ThemeData basTheme(Brightness brightness) {
       focusElevation: 3,
       hoverElevation: 3,
       highlightElevation: 4,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(classic ? 18 : (compact ? 12 : 22)),
+      ),
     ),
     chipTheme: ChipThemeData(
       backgroundColor: p.surface,
       selectedColor: p.accent.withValues(alpha: dark ? 0.28 : 0.16),
       disabledColor: p.surfaceAlt,
       side: BorderSide(color: p.borderSoft),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(chipRadius),
+      ),
       labelStyle: text.labelMedium!.copyWith(color: p.text),
-      secondaryLabelStyle:
-          text.labelMedium!.copyWith(color: p.accentDark, fontWeight: FontWeight.w700),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      secondaryLabelStyle: text.labelMedium!.copyWith(
+        color: p.accentDark,
+        fontWeight: FontWeight.w700,
+      ),
+      padding: compact
+          ? const EdgeInsets.symmetric(horizontal: 8, vertical: 4)
+          : const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       showCheckmark: false,
     ),
     segmentedButtonTheme: SegmentedButtonThemeData(
@@ -501,11 +650,15 @@ ThemeData basTheme(Brightness brightness) {
         textStyle: WidgetStatePropertyAll(
           text.labelMedium!.copyWith(fontWeight: FontWeight.w700),
         ),
-        padding: const WidgetStatePropertyAll(
-          EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        padding: WidgetStatePropertyAll(
+          compact
+              ? const EdgeInsets.symmetric(horizontal: 10, vertical: 6)
+              : const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         ),
         shape: WidgetStatePropertyAll(
-          RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(smallRadius),
+          ),
         ),
       ),
     ),
@@ -513,8 +666,8 @@ ThemeData basTheme(Brightness brightness) {
       backgroundColor: p.surface,
       surfaceTintColor: Colors.transparent,
       modalBackgroundColor: p.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(sheetRadius)),
       ),
       showDragHandle: true,
       dragHandleColor: p.border,
@@ -523,30 +676,40 @@ ThemeData basTheme(Brightness brightness) {
     dialogTheme: DialogThemeData(
       backgroundColor: p.surface,
       surfaceTintColor: Colors.transparent,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(dialogRadius),
+      ),
       titleTextStyle: text.headlineSmall,
       contentTextStyle: text.bodyMedium,
     ),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
       backgroundColor: dark ? const Color(0xFF2B3744) : const Color(0xFF24324A),
-      contentTextStyle: text.bodyMedium!.copyWith(color: const Color(0xFFF5F7FA)),
+      contentTextStyle: text.bodyMedium!.copyWith(
+        color: const Color(0xFFF5F7FA),
+      ),
       actionTextColor: const Color(0xFF7FE0BC),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(snackRadius),
+      ),
       insetPadding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
       elevation: 4,
     ),
     listTileTheme: ListTileThemeData(
       iconColor: p.muted,
       textColor: p.text,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      contentPadding: compact
+          ? const EdgeInsets.symmetric(horizontal: 14, vertical: 2)
+          : const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(listTileRadius),
+      ),
     ),
     popupMenuTheme: PopupMenuThemeData(
       color: p.surface,
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(classic ? 16 : (compact ? 12 : 20)),
         side: BorderSide(color: p.borderSoft),
       ),
       textStyle: text.bodyMedium,
@@ -559,12 +722,14 @@ ThemeData basTheme(Brightness brightness) {
       overlayColor: p.accent.withValues(alpha: 0.14),
     ),
     switchTheme: SwitchThemeData(
-      thumbColor: WidgetStateProperty.resolveWith((states) =>
-          states.contains(WidgetState.selected) ? Colors.white : p.muted),
-      trackColor: WidgetStateProperty.resolveWith((states) =>
-          states.contains(WidgetState.selected)
-              ? p.accent
-              : p.borderSoft),
+      thumbColor: WidgetStateProperty.resolveWith(
+        (states) =>
+            states.contains(WidgetState.selected) ? Colors.white : p.muted,
+      ),
+      trackColor: WidgetStateProperty.resolveWith(
+        (states) =>
+            states.contains(WidgetState.selected) ? p.accent : p.borderSoft,
+      ),
       trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
     ),
   );

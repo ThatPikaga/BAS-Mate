@@ -39,7 +39,7 @@ enum ScanStage {
 ///
 /// Shows a spinner (or a tick when [stage] is [ScanStage.done]), a headline,
 /// a one-line explanation and a thin progress bar. Everything is styled from
-/// the app theme via [SectionCard] so it matches the rest of BAS Mate.
+/// the app theme via [SectionCard] so it matches the rest of OpenAusBAS.
 class ScanProgressPanel extends StatelessWidget {
   final ScanStage stage;
 

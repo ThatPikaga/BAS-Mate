@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/money.dart';
 import '../../data/app_controller.dart';
+import '../../services/sound_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
 
@@ -26,13 +27,33 @@ class _CategoriesSheet extends StatefulWidget {
 
 class _CategoriesSheetState extends State<_CategoriesSheet> {
   String _type = 'INCOME';
+  final _searchCtrl = TextEditingController();
+  String _query = '';
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  List<Map<String, Object?>> _filter(List<Map<String, Object?>> all) {
+    final q = _query.trim().toLowerCase();
+    if (q.isEmpty) return all;
+    return [
+      for (final category in all)
+        if ((category['category'] ?? '').toString().toLowerCase().contains(q))
+          category,
+    ];
+  }
 
   @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(
       animation: widget.controller,
       builder: (context, _) {
-        final categories = widget.controller.categoriesOf(_type);
+        final all = widget.controller.categoriesOf(_type);
+        final categories = _filter(all);
+        final hasQuery = _query.trim().isNotEmpty;
         final label = switch (_type) {
           'INCOME' => 'Income',
           'EXPENSE' => 'Expenses',
@@ -42,7 +63,8 @@ class _CategoriesSheetState extends State<_CategoriesSheet> {
           children: [
             SheetHeader(
               'Categories',
-              subtitle: 'Rename here and this worksheet’s rows are renamed too.',
+              subtitle:
+                  'Rename here and this worksheet’s rows are renamed too.',
               trailing: IconButton(
                 icon: const Icon(Icons.close),
                 onPressed: () => Navigator.of(context).pop(),
@@ -56,15 +78,41 @@ class _CategoriesSheetState extends State<_CategoriesSheet> {
               ],
               selected: {_type},
               showSelectedIcon: false,
-              onSelectionChanged: (value) =>
-                  setState(() => _type = value.first),
+              onSelectionChanged: (value) => setState(() {
+                _type = value.first;
+                _query = '';
+                _searchCtrl.clear();
+              }),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              key: const Key('categories-search'),
+              controller: _searchCtrl,
+              textInputAction: TextInputAction.search,
+              decoration: InputDecoration(
+                hintText: 'Search ${label.toLowerCase()}',
+                prefixIcon: const Icon(Icons.search, size: 20),
+                suffixIcon: _query.isEmpty
+                    ? null
+                    : IconButton(
+                        tooltip: 'Clear search',
+                        icon: const Icon(Icons.close, size: 18),
+                        onPressed: () {
+                          _searchCtrl.clear();
+                          setState(() => _query = '');
+                        },
+                      ),
+              ),
+              onChanged: (value) => setState(() => _query = value),
             ),
             const SizedBox(height: 14),
             if (categories.isEmpty)
               EmptyState(
-                icon: Icons.sell_outlined,
-                title: 'No $label yet',
-                message: 'Add one below, or type a new name when you add a row.',
+                icon: hasQuery ? Icons.search_off : Icons.sell_outlined,
+                title: hasQuery ? 'No categories match' : 'No $label yet',
+                message: hasQuery
+                    ? 'Try another name or clear the search.'
+                    : 'Add one below, or type a new name when you add a row.',
               ),
             for (final category in categories)
               _CategoryTile(
@@ -77,7 +125,9 @@ class _CategoriesSheetState extends State<_CategoriesSheet> {
             FilledButton.icon(
               onPressed: () => _edit(null, isNew: true),
               icon: const Icon(Icons.add, size: 19),
-              label: Text('New ${_type == 'EMPLOYEE' ? 'employee' : 'category'}'),
+              label: Text(
+                'New ${_type == 'EMPLOYEE' ? 'employee' : 'category'}',
+              ),
             ),
           ],
         );
@@ -97,11 +147,11 @@ class _CategoriesSheetState extends State<_CategoriesSheet> {
     if (!ok) return;
     try {
       widget.controller.deleteCategory(asInt(category['_rowid']));
+      widget.controller.playSound(AppSound.delete);
     } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(error.toString())),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(error.toString())));
       }
     }
   }
@@ -111,16 +161,19 @@ class _CategoriesSheetState extends State<_CategoriesSheet> {
     required bool isNew,
   }) async {
     final name = TextEditingController(
-        text: category?['category']?.toString() ?? '');
-    var includesGst = (category?['includes_gst']?.toString().toUpperCase() ==
-            'TRUE') ||
+      text: category?['category']?.toString() ?? '',
+    );
+    var includesGst =
+        (category?['includes_gst']?.toString().toUpperCase() == 'TRUE') ||
         category == null;
-    var businessUse =
-        asDouble(category?['business_use'], 100).clamp(0, 100).toDouble();
+    var businessUse = asDouble(
+      category?['business_use'],
+      100,
+    ).clamp(0, 100).toDouble();
     var superPercent = _type == 'EMPLOYEE'
         ? (asDouble(category?['super_percent'], 12) > 1
-            ? asDouble(category?['super_percent'], 12)
-            : asDouble(category?['super_percent'], 0.12) * 100)
+              ? asDouble(category?['super_percent'], 12)
+              : asDouble(category?['super_percent'], 0.12) * 100)
         : 12.0;
     if (superPercent <= 0) superPercent = 12;
 
@@ -129,9 +182,11 @@ class _CategoriesSheetState extends State<_CategoriesSheet> {
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) {
           return AlertDialog(
-            title: Text(isNew
-                ? 'New ${_type == 'EMPLOYEE' ? 'employee' : 'category'}'
-                : 'Edit category'),
+            title: Text(
+              isNew
+                  ? 'New ${_type == 'EMPLOYEE' ? 'employee' : 'category'}'
+                  : 'Edit category',
+            ),
             content: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -150,8 +205,10 @@ class _CategoriesSheetState extends State<_CategoriesSheet> {
                       onChanged: (value) =>
                           setDialogState(() => includesGst = value),
                       contentPadding: EdgeInsets.zero,
-                      title: Text('Includes GST',
-                          style: Theme.of(ctx).textTheme.bodyMedium),
+                      title: Text(
+                        'Includes GST',
+                        style: Theme.of(ctx).textTheme.bodyMedium,
+                      ),
                       subtitle: Text(
                         includesGst
                             ? 'GST is worked out from the amount.'
@@ -160,8 +217,10 @@ class _CategoriesSheetState extends State<_CategoriesSheet> {
                       ),
                     ),
                     const SizedBox(height: 4),
-                    Text('Default business use',
-                        style: Theme.of(ctx).textTheme.labelMedium),
+                    Text(
+                      'Default business use',
+                      style: Theme.of(ctx).textTheme.labelMedium,
+                    ),
                     Row(
                       children: [
                         Expanded(
@@ -170,22 +229,26 @@ class _CategoriesSheetState extends State<_CategoriesSheet> {
                             min: 0,
                             max: 100,
                             divisions: 20,
-                            onChanged: (value) => setDialogState(
-                                () => businessUse = value),
+                            onChanged: (value) =>
+                                setDialogState(() => businessUse = value),
                           ),
                         ),
                         SizedBox(
                           width: 52,
-                          child: Text('${businessUse.toStringAsFixed(0)}%',
-                              textAlign: TextAlign.right,
-                              style: Theme.of(ctx).textTheme.bodyMedium),
+                          child: Text(
+                            '${businessUse.toStringAsFixed(0)}%',
+                            textAlign: TextAlign.right,
+                            style: Theme.of(ctx).textTheme.bodyMedium,
+                          ),
                         ),
                       ],
                     ),
                   ] else ...[
                     const SizedBox(height: 8),
-                    Text('Superannuation rate',
-                        style: Theme.of(ctx).textTheme.labelMedium),
+                    Text(
+                      'Superannuation rate',
+                      style: Theme.of(ctx).textTheme.labelMedium,
+                    ),
                     Row(
                       children: [
                         Expanded(
@@ -194,16 +257,17 @@ class _CategoriesSheetState extends State<_CategoriesSheet> {
                             min: 0,
                             max: 20,
                             divisions: 40,
-                            onChanged: (value) => setDialogState(
-                                () => superPercent = value),
+                            onChanged: (value) =>
+                                setDialogState(() => superPercent = value),
                           ),
                         ),
                         SizedBox(
                           width: 52,
                           child: Text(
-                              '${superPercent.toStringAsFixed(1)}%',
-                              textAlign: TextAlign.right,
-                              style: Theme.of(ctx).textTheme.bodyMedium),
+                            '${superPercent.toStringAsFixed(1)}%',
+                            textAlign: TextAlign.right,
+                            style: Theme.of(ctx).textTheme.bodyMedium,
+                          ),
                         ),
                       ],
                     ),
@@ -245,20 +309,24 @@ class _CategoriesSheetState extends State<_CategoriesSheet> {
         widget.controller.addCategory(data);
       } else {
         final updated = widget.controller.updateCategory(
-            asInt(category!['_rowid']), data);
+          asInt(category!['_rowid']),
+          data,
+        );
         if (updated > 0 && mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-                content: Text(
-                    'Renamed $updated row${updated == 1 ? '' : 's'} as well')),
+              content: Text(
+                'Renamed $updated row${updated == 1 ? '' : 's'} as well',
+              ),
+            ),
           );
         }
       }
+      widget.controller.playSound(AppSound.success);
     } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(error.toString())),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(error.toString())));
       }
     }
   }
@@ -288,36 +356,45 @@ class _CategoryTile extends StatelessWidget {
     final detail = isEmployee
         ? 'Super ${superPercent > 1 ? superPercent.toStringAsFixed(1) : (superPercent * 100).toStringAsFixed(1)}%'
         : '${gst ? 'GST included' : 'GST-free'}  ·  ${use.toStringAsFixed(0)}% business use';
-    return Container(
-      margin: const EdgeInsets.only(bottom: 7),
-      decoration: BoxDecoration(
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 7),
+      child: Material(
         color: context.tint.sunken,
         borderRadius: BorderRadius.circular(13),
-      ),
-      child: ListTile(
-        dense: true,
-        visualDensity: VisualDensity.compact,
-        title: Text(name,
-            style: context.text.bodyMedium!
-                .copyWith(fontWeight: FontWeight.w600, fontSize: 13.5)),
-        subtitle: Text(detail,
-            style: context.text.bodySmall!.copyWith(fontSize: 11)),
-        trailing: PopupMenuButton<String>(
-          icon: const Icon(Icons.more_horiz, size: 20),
-          onSelected: (value) {
-            if (value == 'edit') onEdit();
-            if (value == 'delete') onDelete();
-          },
-          itemBuilder: (context) => [
-            const PopupMenuItem(value: 'edit', child: Text('Edit')),
-            PopupMenuItem(
-              value: 'delete',
-              child: Text('Delete',
-                  style: TextStyle(color: context.scheme.error)),
+        clipBehavior: Clip.antiAlias,
+        child: ListTile(
+          dense: true,
+          visualDensity: VisualDensity.compact,
+          title: Text(
+            name,
+            style: context.text.bodyMedium!.copyWith(
+              fontWeight: FontWeight.w600,
+              fontSize: 13.5,
             ),
-          ],
+          ),
+          subtitle: Text(
+            detail,
+            style: context.text.bodySmall!.copyWith(fontSize: 11),
+          ),
+          trailing: PopupMenuButton<String>(
+            icon: const Icon(Icons.more_horiz, size: 20),
+            onSelected: (value) {
+              if (value == 'edit') onEdit();
+              if (value == 'delete') onDelete();
+            },
+            itemBuilder: (context) => [
+              const PopupMenuItem(value: 'edit', child: Text('Edit')),
+              PopupMenuItem(
+                value: 'delete',
+                child: Text(
+                  'Delete',
+                  style: TextStyle(color: context.scheme.error),
+                ),
+              ),
+            ],
+          ),
+          onTap: onEdit,
         ),
-        onTap: onEdit,
       ),
     );
   }

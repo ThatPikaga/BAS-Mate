@@ -25,7 +25,7 @@ class AppPaths {
   String get tempDir =>
       fs.scratchDir.isEmpty ? joinPath(root, 'tmp') : fs.scratchDir;
 
-  String get defaultQbsPath => joinPath(dataDir, 'BAS Mate.qbs');
+  String get defaultQbsPath => joinPath(dataDir, 'OpenAusBAS.qbs');
 
   static Future<AppPaths> resolve() async {
     final fs = await createFs();

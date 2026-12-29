@@ -263,7 +263,7 @@ class BasScreen extends StatelessWidget {
         ),
         const SizedBox(height: 6),
         Text(
-          'Not tax advice. BAS Mate does not lodge anything — check every '
+          'Not tax advice. OpenAusBAS does not lodge anything — check every '
           'figure against the ATO or your accountant.',
           style: context.text.bodySmall!.copyWith(
             fontSize: 10.8,

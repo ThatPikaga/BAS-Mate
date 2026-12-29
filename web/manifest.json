@@ -1,8 +1,8 @@
 {
   "id": "./",
-  "name": "BAS Mate",
-  "short_name": "BAS Mate",
-  "description": "Australian BAS, GST and PAYG bookkeeping that stays on your phone.",
+  "name": "OpenAusBAS",
+  "short_name": "OpenAusBAS",
+  "description": "Australian BAS, GST and PAYG bookkeeping that stays on your device, with optional Google Drive sync.",
   "start_url": ".",
   "scope": ".",
   "display": "standalone",

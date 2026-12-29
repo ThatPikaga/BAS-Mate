@@ -2,11 +2,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/abn.dart';
+import '../../data/app_config.dart';
 import '../../data/app_controller.dart';
 import '../../data/au_categories.dart';
 import '../../data/platform/web_app.dart';
 import '../../data/qbs_database.dart';
 import '../../receipts/models.dart';
+import '../../services/sound_service.dart';
 import '../exporters.dart';
 import '../import_export.dart';
 import '../theme/app_theme.dart';
@@ -25,8 +27,21 @@ class SettingsScreen extends StatefulWidget {
 class _SettingsScreenState extends State<SettingsScreen> {
   bool _checkingRules = false;
   String? _rulesMessage;
+  late final TextEditingController _clientId;
 
   AppController get controller => widget.controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _clientId = TextEditingController(text: controller.googleClientId);
+  }
+
+  @override
+  void dispose() {
+    _clientId.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -40,7 +55,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 30),
             children: [
               if (ws != null) _worksheetCard(context, ws),
-              const SectionHeading('Data', caption: 'Everything stays on this phone'),
+              const SectionHeading(
+                'Data',
+                caption: 'Everything stays on this phone',
+              ),
               _settingsCard(
                 context,
                 children: [
@@ -70,20 +88,29 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     subtitle: 'Copy a file from your downloads or another app',
                     onTap: () async {
                       try {
-                        final count = await pickAndImportQbs(context, controller);
+                        final count = await pickAndImportQbs(
+                          context,
+                          controller,
+                        );
                         if (count != null && context.mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text(
-                                'Imported $count worksheet${count == 1 ? '' : 's'}')),
+                            SnackBar(
+                              content: Text(
+                                'Imported $count worksheet${count == 1 ? '' : 's'}',
+                              ),
+                            ),
                           );
                         }
                       } catch (error) {
                         if (context.mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
-                              content: Text(error
-                                  .toString()
-                                  .replaceFirst('InvalidQbsException: ', '')),
+                              content: Text(
+                                error.toString().replaceFirst(
+                                  'InvalidQbsException: ',
+                                  '',
+                                ),
+                              ),
                               backgroundColor: context.scheme.error,
                             ),
                           );
@@ -108,7 +135,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(
                           content: Text(
-                              'Backup written: ${path.split('/').last}'),
+                            'Backup written: ${path.split('/').last}',
+                          ),
                         ),
                       );
                     },
@@ -133,6 +161,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                 ],
               ),
+              const SectionHeading(
+                'Cloud backup',
+                caption:
+                    'Optional Google Drive sync between your phone and desktop',
+              ),
+              _cloudCard(context),
               if (ws != null) ...[
                 const SectionHeading(
                   'Categories',
@@ -143,25 +177,69 @@ class _SettingsScreenState extends State<SettingsScreen> {
               const SectionHeading('Appearance'),
               SectionCard(
                 padding: const EdgeInsets.all(12),
-                child: SegmentedButton<ThemeMode>(
-                  segments: const [
-                    ButtonSegment(
-                        value: ThemeMode.system,
-                        label: Text('System'),
-                        icon: Icon(Icons.brightness_auto_outlined, size: 17)),
-                    ButtonSegment(
-                        value: ThemeMode.light,
-                        label: Text('Light'),
-                        icon: Icon(Icons.light_mode_outlined, size: 17)),
-                    ButtonSegment(
-                        value: ThemeMode.dark,
-                        label: Text('Dark'),
-                        icon: Icon(Icons.dark_mode_outlined, size: 17)),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SegmentedButton<ThemeMode>(
+                      segments: const [
+                        ButtonSegment(
+                          value: ThemeMode.system,
+                          label: Text('System'),
+                          icon: Icon(Icons.brightness_auto_outlined, size: 17),
+                        ),
+                        ButtonSegment(
+                          value: ThemeMode.light,
+                          label: Text('Light'),
+                          icon: Icon(Icons.light_mode_outlined, size: 17),
+                        ),
+                        ButtonSegment(
+                          value: ThemeMode.dark,
+                          label: Text('Dark'),
+                          icon: Icon(Icons.dark_mode_outlined, size: 17),
+                        ),
+                      ],
+                      selected: {controller.themeMode},
+                      showSelectedIcon: false,
+                      onSelectionChanged: (value) =>
+                          controller.setThemeMode(value.first),
+                    ),
+                    const SizedBox(height: 16),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 2),
+                      child: Text(
+                        'Layout',
+                        style: context.text.bodyMedium!.copyWith(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 13.5,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    for (final layout in AppLayout.values)
+                      _layoutOption(context, layout),
+                    const SizedBox(height: 2),
+                    Divider(height: 1, color: context.scheme.outlineVariant),
+                    SwitchListTile.adaptive(
+                      key: const Key('sound-effects-toggle'),
+                      value: controller.soundEffectsEnabled,
+                      onChanged: (value) {
+                        controller.setSoundEffects(value);
+                        if (value) controller.playSound(AppSound.success);
+                      },
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(
+                        'Sound effects',
+                        style: context.text.bodyMedium!.copyWith(
+                          fontWeight: FontWeight.w600,
+                          fontSize: 13.5,
+                        ),
+                      ),
+                      subtitle: Text(
+                        'Subtle taps and chimes when you save or delete',
+                        style: context.text.bodySmall!.copyWith(fontSize: 11.2),
+                      ),
+                    ),
                   ],
-                  selected: {controller.themeMode},
-                  showSelectedIcon: false,
-                  onSelectionChanged: (value) =>
-                      controller.setThemeMode(value.first),
                 ),
               ),
               const SectionHeading(
@@ -183,8 +261,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   _tile(
                     context,
                     icon: Icons.offline_bolt_outlined,
-                    title: 'BAS Mate 1.0.0',
-                    subtitle: 'No network code runs unless you check for rates',
+                    title: 'OpenAusBAS 0.2.0',
+                    subtitle: 'No network code runs unless you check rates or use cloud backup',
                   ),
                   _tile(
                     context,
@@ -200,7 +278,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     context,
                     icon: Icons.gavel_outlined,
                     title: 'Not tax advice, does not lodge',
-                    subtitle: 'Check every figure with the ATO or your accountant',
+                    subtitle:
+                        'Check every figure with the ATO or your accountant',
                     onTap: () => _showLegal(context),
                   ),
                   _tile(
@@ -210,7 +289,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     subtitle: 'ato.gov.au · what each label means',
                     onTap: () => launchUrl(
                       Uri.parse(
-                          'https://www.ato.gov.au/businesses-and-organisations/preparing-lodging-and-paying/business-activity-statements-bas'),
+                        'https://www.ato.gov.au/businesses-and-organisations/preparing-lodging-and-paying/business-activity-statements-bas',
+                      ),
                       mode: LaunchMode.externalApplication,
                     ),
                   ),
@@ -237,7 +317,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
         color: context.tint.bas,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
-            color: context.tint.basHead.withValues(alpha: context.isDark ? 1 : 0.6)),
+          color: context.tint.basHead.withValues(
+            alpha: context.isDark ? 1 : 0.6,
+          ),
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -255,14 +338,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(ws.businessName,
-                        style: context.text.titleMedium!.copyWith(fontSize: 15.5)),
+                    Text(
+                      ws.businessName,
+                      style: context.text.titleMedium!.copyWith(fontSize: 15.5),
+                    ),
                     const SizedBox(height: 2),
                     Row(
                       children: [
                         if (validAbn(ws.abn)) ...[
-                          Icon(Icons.verified_outlined,
-                              size: 13, color: context.tint.ok),
+                          Icon(
+                            Icons.verified_outlined,
+                            size: 13,
+                            color: context.tint.ok,
+                          ),
                           const SizedBox(width: 4),
                         ],
                         Text(
@@ -281,9 +369,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
             children: [
               _headerStat(context, 'Financial year', 'FY ${ws.fy}'),
               _headerStat(
-                  context,
-                  'GST rate',
-                  '${(ws.gst <= 1 ? ws.gst * 100 : ws.gst).toStringAsFixed(ws.gst % 1 == 0 ? 0 : 1)}%'),
+                context,
+                'GST rate',
+                '${(ws.gst <= 1 ? ws.gst * 100 : ws.gst).toStringAsFixed(ws.gst % 1 == 0 ? 0 : 1)}%',
+              ),
               _headerStat(
                 context,
                 'Rows',
@@ -321,13 +410,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label.toUpperCase(),
-              style: context.text.labelSmall!
-                  .copyWith(fontSize: 8.5, letterSpacing: 0.6)),
+          Text(
+            label.toUpperCase(),
+            style: context.text.labelSmall!.copyWith(
+              fontSize: 8.5,
+              letterSpacing: 0.6,
+            ),
+          ),
           const SizedBox(height: 2),
-          Text(value,
-              style: context.text.bodyMedium!.copyWith(
-                  fontSize: 12.5, fontWeight: FontWeight.w700)),
+          Text(
+            value,
+            style: context.text.bodyMedium!.copyWith(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
         ],
       ),
     );
@@ -349,17 +446,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
           subtitle: webAppStandalone
               ? 'Open it from your home screen, works offline'
               : webAppInstallAvailable
-                  ? 'Add BAS Mate to your home screen'
-                  : 'Use your browser menu → Add to Home screen',
+              ? 'Add OpenAusBAS to your home screen'
+              : 'Use your browser menu → Add to Home screen',
           onTap: () async {
             if (webAppInstallAvailable) {
               final result = await promptWebInstall();
               if (!context.mounted) return;
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
-                  content: Text(result == 'accepted'
-                      ? 'Installing — look for BAS Mate on your home screen'
-                      : 'Install dismissed'),
+                  content: Text(
+                    result == 'accepted'
+                        ? 'Installing — look for OpenAusBAS on your home screen'
+                        : 'Install dismissed',
+                  ),
                 ),
               );
             } else {
@@ -390,8 +489,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         children: [
           Row(
             children: [
-              Icon(Icons.playlist_add_check,
-                  size: 19, color: context.tint.bas),
+              Icon(Icons.playlist_add_check, size: 19, color: context.tint.bas),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
@@ -411,7 +509,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
           Text(
             'Fuel, tools, tolls, bank fees, insurance, home office and the rest — '
             'each with the right GST treatment for the BAS.',
-            style: context.text.bodySmall!.copyWith(fontSize: 11.5, height: 1.35),
+            style: context.text.bodySmall!.copyWith(
+              fontSize: 11.5,
+              height: 1.35,
+            ),
           ),
           if (missing > 0) ...[
             const SizedBox(height: 10),
@@ -420,9 +521,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 final added = controller.seedChartOfAccounts();
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
-                    content: Text(added == 0
-                        ? 'Nothing to add — the file is already up to date'
-                        : 'Added $added categor${added == 1 ? 'y' : 'ies'}'),
+                    content: Text(
+                      added == 0
+                          ? 'Nothing to add — the file is already up to date'
+                          : 'Added $added categor${added == 1 ? 'y' : 'ies'}',
+                    ),
                   ),
                 );
               },
@@ -438,8 +541,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Widget _ratesCard(BuildContext context) {
     final rules = controller.atoRules;
     final ws = controller.worksheet;
-    final superRate =
-        ws == null ? null : rules.superRate(ws.taxYear);
+    final superRate = ws == null ? null : rules.superRate(ws.taxYear);
     final days = rules.daysSinceChecked;
     final stale = days != null && days > 365;
     return SectionCard(
@@ -450,7 +552,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
             children: [
               IconBadge(
                 icon: Icons.percent,
-                background: stale ? context.tint.warningBg : context.tint.income,
+                background: stale
+                    ? context.tint.warningBg
+                    : context.tint.income,
                 foreground: stale ? context.tint.warningFg : context.tint.ok,
                 size: 38,
               ),
@@ -459,13 +563,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Rate table',
-                        style: context.text.titleMedium!.copyWith(fontSize: 14)),
+                    Text(
+                      'Rate table',
+                      style: context.text.titleMedium!.copyWith(fontSize: 14),
+                    ),
                     Text(
                       rules.checkedOn.isEmpty
                           ? 'Bundled rates'
                           : 'Checked ${_niceDate(rules.checkedOn)}'
-                              '${days == null ? '' : ' · ${days}d ago'}',
+                                '${days == null ? '' : ' · ${days}d ago'}',
                       style: context.text.bodySmall!.copyWith(fontSize: 11),
                     ),
                   ],
@@ -473,24 +579,33 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               if (stale)
                 Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
                   decoration: BoxDecoration(
                     color: context.tint.warningBg,
                     borderRadius: BorderRadius.circular(8),
                   ),
-                  child: Text('check ATO',
-                      style: context.text.labelSmall!.copyWith(
-                          fontSize: 9,
-                          color: context.tint.warningFg,
-                          letterSpacing: 0.2)),
+                  child: Text(
+                    'check ATO',
+                    style: context.text.labelSmall!.copyWith(
+                      fontSize: 9,
+                      color: context.tint.warningFg,
+                      letterSpacing: 0.2,
+                    ),
+                  ),
                 ),
             ],
           ),
           const SizedBox(height: 12),
           Row(
             children: [
-              _ratePill(context, 'GST', '${(rules.gstRate * 100).toStringAsFixed(0)}%'),
+              _ratePill(
+                context,
+                'GST',
+                '${(rules.gstRate * 100).toStringAsFixed(0)}%',
+              ),
               const SizedBox(width: 8),
               _ratePill(
                 context,
@@ -508,18 +623,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ? const SizedBox(
                     width: 16,
                     height: 16,
-                    child: CircularProgressIndicator(strokeWidth: 2))
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
                 : const Icon(Icons.refresh, size: 18),
             label: Text(_checkingRules ? 'Checking…' : 'Check for updates'),
           ),
           if (_rulesMessage != null) ...[
             const SizedBox(height: 8),
-            Text(_rulesMessage!,
-                style: context.text.bodySmall!.copyWith(fontSize: 11.5)),
+            Text(
+              _rulesMessage!,
+              style: context.text.bodySmall!.copyWith(fontSize: 11.5),
+            ),
           ],
           const SizedBox(height: 8),
           Text(
-            'Rates come from the OpenAusBAS rules.json table. BAS Mate only '
+            'Rates come from the OpenAusBAS rules.json table. OpenAusBAS only '
             'downloads it when you ask, and never uploads anything.',
             style: context.text.bodySmall!.copyWith(fontSize: 10.8),
           ),
@@ -539,11 +657,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
         child: Row(
           children: [
             Expanded(
-              child: Text(label,
-                  style: context.text.bodySmall!.copyWith(fontSize: 11)),
+              child: Text(
+                label,
+                style: context.text.bodySmall!.copyWith(fontSize: 11),
+              ),
             ),
-            Text(value,
-                style: moneyStyle(context, size: 14, weight: FontWeight.w800)),
+            Text(
+              value,
+              style: moneyStyle(context, size: 14, weight: FontWeight.w800),
+            ),
           ],
         ),
       ),
@@ -580,8 +702,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
-  Widget _settingsCard(BuildContext context,
-      {required List<Widget> children}) {
+  Widget _settingsCard(BuildContext context, {required List<Widget> children}) {
     return SectionCard(
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Column(
@@ -590,9 +711,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
             children[i],
             if (i < children.length - 1)
               Divider(
-                  height: 1,
-                  indent: 52,
-                  color: context.scheme.outlineVariant),
+                height: 1,
+                indent: 52,
+                color: context.scheme.outlineVariant,
+              ),
           ],
         ],
       ),
@@ -609,20 +731,312 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }) {
     return ListTile(
       leading: Icon(icon, size: 21),
-      title: Text(title,
-          style: context.text.bodyMedium!
-              .copyWith(fontWeight: FontWeight.w600, fontSize: 13.5)),
+      title: Text(
+        title,
+        style: context.text.bodyMedium!.copyWith(
+          fontWeight: FontWeight.w600,
+          fontSize: 13.5,
+        ),
+      ),
       subtitle: subtitle == null
           ? null
-          : Text(subtitle,
-              style: context.text.bodySmall!.copyWith(fontSize: 11.2)),
-      trailing: trailing ??
+          : Text(
+              subtitle,
+              style: context.text.bodySmall!.copyWith(fontSize: 11.2),
+            ),
+      trailing:
+          trailing ??
           (onTap == null
               ? null
-              : Icon(Icons.chevron_right,
-                  size: 19, color: context.scheme.onSurfaceVariant)),
+              : Icon(
+                  Icons.chevron_right,
+                  size: 19,
+                  color: context.scheme.onSurfaceVariant,
+                )),
       onTap: onTap,
       dense: true,
+    );
+  }
+
+  Widget _layoutOption(BuildContext context, AppLayout layout) {
+    final selected = controller.layout == layout;
+    final scheme = context.scheme;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Material(
+        color: selected
+            ? scheme.primary.withValues(alpha: context.isDark ? 0.22 : 0.10)
+            : context.tint.sunken,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: BorderSide(
+            color: selected ? scheme.primary : scheme.outlineVariant,
+            width: selected ? 1.4 : 1,
+          ),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          key: Key('layout-${layout.key}'),
+          onTap: () => controller.setLayout(layout),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            child: Row(
+              children: [
+                Icon(
+                  selected
+                      ? Icons.radio_button_checked
+                      : Icons.radio_button_off,
+                  size: 19,
+                  color: selected ? scheme.primary : scheme.onSurfaceVariant,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        layout.label,
+                        style: context.text.bodyMedium!.copyWith(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 13.5,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        layout.description,
+                        style: context.text.bodySmall!.copyWith(fontSize: 11.2),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  String _friendlySync(String? raw) {
+    if (raw == null || raw.trim().isEmpty) return 'Never';
+    final dt = DateTime.tryParse(raw)?.toLocal();
+    if (dt == null) return raw;
+    String two(int value) => value.toString().padLeft(2, '0');
+    return '${dt.day}/${dt.month}/${dt.year} ${two(dt.hour)}:${two(dt.minute)}';
+  }
+
+  Widget _cloudCard(BuildContext context) {
+    final connected = controller.cloudConnected;
+    final busy = controller.cloudBusy;
+    final email = controller.cloudEmail;
+    final lastSync = _friendlySync(controller.cloudLastSyncAt);
+    final error = controller.cloudError;
+    final scheme = context.scheme;
+    return SectionCard(
+      padding: const EdgeInsets.fromLTRB(15, 14, 15, 15),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              IconBadge(
+                icon: connected
+                    ? Icons.cloud_done_outlined
+                    : Icons.cloud_off_outlined,
+                background: connected
+                    ? context.tint.income
+                    : context.tint.sunken,
+                foreground: connected
+                    ? context.tint.ok
+                    : scheme.onSurfaceVariant,
+                size: 38,
+              ),
+              const SizedBox(width: 11),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      connected
+                          ? (email != null && email.isNotEmpty
+                                ? email
+                                : 'Connected to Google Drive')
+                          : 'Not connected',
+                      style: context.text.titleMedium!.copyWith(fontSize: 14),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      connected
+                          ? 'Last sync: $lastSync\nYour .qbs file is backed up to your own Google Drive and auto-pulled/pushed between devices.'
+                          : 'Your .qbs file is backed up to your own Google Drive and auto-pulled/pushed between devices.',
+                      style: context.text.bodySmall!.copyWith(
+                        fontSize: 11.2,
+                        height: 1.35,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          if (busy) ...[
+            const SizedBox(height: 12),
+            const LinearProgressIndicator(minHeight: 3),
+          ],
+          const SizedBox(height: 14),
+          TextField(
+            key: const Key('google-client-id'),
+            controller: _clientId,
+            autocorrect: false,
+            enableSuggestions: false,
+            decoration: const InputDecoration(
+              labelText: 'Google OAuth Client ID',
+              hintText: '1234567890-abc.apps.googleusercontent.com',
+              helperText: 'Create an OAuth client in Google Cloud Console, enable the Google Drive API and use the drive.appdata scope. Paste the client ID here.',
+              helperMaxLines: 4,
+            ),
+            onChanged: controller.setGoogleClientId,
+            onSubmitted: controller.setGoogleClientId,
+          ),
+          if (error != null) ...[
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              decoration: BoxDecoration(
+                color: scheme.error.withValues(alpha: 0.10),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Text(
+                error,
+                style: context.text.bodySmall!.copyWith(
+                  color: context.tint.bad,
+                  fontSize: 11.5,
+                ),
+              ),
+            ),
+          ],
+          const SizedBox(height: 12),
+          if (!connected) ...[
+            FilledButton.icon(
+              key: const Key('cloud-connect'),
+              onPressed: busy ? null : _connectCloud,
+              icon: const Icon(Icons.cloud_outlined, size: 19),
+              label: const Text('Connect Google Drive'),
+            ),
+          ] else ...[
+            SwitchListTile.adaptive(
+              key: const Key('cloud-auto-sync'),
+              value: controller.cloudAutoSync,
+              onChanged: controller.setCloudAutoSync,
+              contentPadding: EdgeInsets.zero,
+              title: Text(
+                'Auto sync',
+                style: context.text.bodyMedium!.copyWith(
+                  fontWeight: FontWeight.w600,
+                  fontSize: 13.5,
+                ),
+              ),
+              subtitle: Text(
+                'Push edits after changes and pull updates when the app opens',
+                style: context.text.bodySmall!.copyWith(fontSize: 11.2),
+              ),
+            ),
+            const SizedBox(height: 8),
+            FilledButton.icon(
+              key: const Key('cloud-sync-now'),
+              onPressed: busy ? null : _syncCloud,
+              icon: const Icon(Icons.sync, size: 19),
+              label: const Text('Sync now'),
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              key: const Key('cloud-disconnect'),
+              onPressed: busy ? null : _disconnectCloud,
+              icon: const Icon(Icons.link_off, size: 19),
+              label: const Text('Disconnect'),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Future<void> _connectCloud() async {
+    final id = _clientId.text.trim();
+    if (id.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Enter your Google OAuth Client ID first'),
+        ),
+      );
+      return;
+    }
+    try {
+      await controller.connectCloud(clientId: id);
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(error.toString()),
+          backgroundColor: context.scheme.error,
+        ),
+      );
+      return;
+    }
+    if (!mounted) return;
+    final error = controller.cloudError;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(error ?? 'Connected to Google Drive'),
+        backgroundColor: error != null ? context.scheme.error : null,
+      ),
+    );
+  }
+
+  Future<void> _syncCloud() async {
+    try {
+      await controller.syncCloudNow();
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(error.toString()),
+          backgroundColor: context.scheme.error,
+        ),
+      );
+      return;
+    }
+    if (!mounted) return;
+    final error = controller.cloudError;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(error ?? 'Synced with Google Drive'),
+        backgroundColor: error != null ? context.scheme.error : null,
+      ),
+    );
+  }
+
+  Future<void> _disconnectCloud() async {
+    try {
+      await controller.disconnectCloud();
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(error.toString()),
+          backgroundColor: context.scheme.error,
+        ),
+      );
+      return;
+    }
+    if (!mounted) return;
+    final error = controller.cloudError;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(error ?? 'Disconnected from Google Drive'),
+        backgroundColor: error != null ? context.scheme.error : null,
+      ),
     );
   }
 
@@ -633,7 +1047,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         children: [
           SheetHeader('Legal', subtitle: 'The short version, in plain English'),
           Text(
-            'BAS Mate reads and edits your own .qbs file and applies the ATO\'s '
+            'OpenAusBAS reads and edits your own .qbs file and applies the ATO\'s '
             'published BAS rules to the rows inside it. It does not lodge a BAS, '
             'give tax advice, or send your data anywhere.\n\n'
             'A stale rate table, a wrong GST treatment or a transaction filed in '

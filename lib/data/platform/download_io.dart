@@ -56,7 +56,7 @@ Future<void> deliverText({
     );
     return;
   }
-  final name = (subject ?? 'BAS Mate')
+  final name = (subject ?? 'OpenAusBAS')
       .replaceAll(RegExp(r'[^A-Za-z0-9]+'), '-')
       .replaceAll(RegExp('-+'), '-');
   await deliverFile(

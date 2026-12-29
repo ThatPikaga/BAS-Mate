@@ -53,7 +53,7 @@ class RulesRepository {
     final response = await http
         .get(
           Uri.parse(rulesUrl),
-          headers: const {'User-Agent': 'BAS Mate'},
+          headers: const {'User-Agent': 'OpenAusBAS'},
         )
         .timeout(timeout);
     if (response.statusCode != 200) {

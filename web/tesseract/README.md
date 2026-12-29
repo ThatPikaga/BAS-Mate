@@ -1,6 +1,6 @@
 # Self-hosted Tesseract.js (receipt OCR)
 
-These files are vendored so that BAS Mate can read receipt photos **without any
+These files are vendored so that OpenAusBAS can read receipt photos **without any
 internet access at runtime**: the phone talks only to the computer that serves
 the app, over the home network. Nothing here is loaded from a CDN.
 

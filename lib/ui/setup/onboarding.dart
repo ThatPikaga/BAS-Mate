@@ -98,7 +98,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'BAS MATE',
+                              'OPENAUSBAS',
                               style: context.text.labelSmall!.copyWith(
                                 letterSpacing: 2.4,
                                 color: scheme.primary,
@@ -131,8 +131,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     const SizedBox(height: 16),
                     Text(
                       'Read, edit and check an Australian Business Activity '
-                      'Statement straight from your own .qbs file. No account, '
-                      'no upload, no telemetry.',
+                      'Statement straight from your own .qbs file. Local and '
+                      'offline by default — no account, no telemetry.',
                       style: context.text.bodyLarge!.copyWith(
                         color: scheme.onSurfaceVariant,
                         height: 1.5,
@@ -155,7 +155,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                       icon: Icons.wifi_off_rounded,
                       title: 'Works offline',
                       message:
-                          'Nothing leaves the phone. Backups are made before the first edit.',
+                          'Nothing leaves the device unless you connect optional '
+                          'Google Drive sync. Backups are made before the first edit.',
                     ),
                     const SizedBox(height: 22),
                     Container(
@@ -172,7 +173,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                           const SizedBox(width: 10),
                           Expanded(
                             child: Text(
-                              'BAS Mate does not lodge anything and is not tax advice. '
+                              'OpenAusBAS does not lodge anything and is not tax advice. '
                               'Check every figure against the ATO or your accountant.',
                               style: context.text.bodySmall!.copyWith(
                                 color: tint.warningFg,
