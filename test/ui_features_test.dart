@@ -222,4 +222,28 @@ void main() {
     expect(find.textContaining('Google account'), findsOneWidget);
     expect(find.textContaining('Google Drive'), findsWidgets);
   });
+
+  testWidgets('redundant controls removed while access remains', (
+    tester,
+  ) async {
+    await pumpApp(tester, const Size(430, 900));
+    // BAS: the app-bar heart is gone; the quality card remains at the bottom.
+    expect(find.byTooltip('Data health'), findsNothing);
+    expect(find.byTooltip('Share BAS'), findsOneWidget);
+
+    // Records: the scan-receipt toolbar icon is gone; Categories and + remain.
+    await tester.tap(find.byIcon(Icons.list_alt_outlined));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Scan a receipt'), findsNothing);
+    expect(find.byTooltip('Categories'), findsOneWidget);
+    expect(find.byType(FloatingActionButton), findsOneWidget);
+
+    // Calculator: the duplicate Copy summary menu item is gone; Clear remains.
+    await tester.tap(find.byIcon(Icons.calculate_outlined));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.more_horiz));
+    await tester.pumpAndSettle();
+    expect(find.text('Copy summary'), findsNothing);
+    expect(find.text('Clear all fields'), findsOneWidget);
+  });
 }

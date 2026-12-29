@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/bas.dart' as bas;
+import '../core/pdf.dart' as pdf;
 import '../core/reports.dart';
 import '../data/app_controller.dart';
 import '../data/platform/fs.dart';
@@ -32,6 +33,21 @@ Future<void> _deliver(
     fileName: fileName,
     bytes: utf8.encode(contents),
     mime: mimeFor(fileName),
+    scratchDir: controller.paths.tempDir,
+  );
+}
+
+/// Hands generated PDF bytes to the share sheet (Android) or download (web).
+Future<void> _deliverPdf(
+  AppController controller,
+  String fileName,
+  List<int> bytes, {
+  String? subject,
+}) async {
+  await shareBytes(
+    fileName: fileName,
+    bytes: Uint8List.fromList(bytes),
+    mime: 'application/pdf',
     scratchDir: controller.paths.tempDir,
   );
 }
@@ -97,6 +113,82 @@ Future<void> shareBasCsvFile(AppController controller) async {
     'BAS ${_slug(ws.businessName)} ${ws.fy} $period.csv',
     basCsv(controller),
     subject: 'BAS ${ws.fy} $period — ${ws.businessName}',
+  );
+}
+
+Future<void> shareBasPdfFile(AppController controller) async {
+  final ws = controller.worksheet!;
+  final quarter = controller.selectedQuarter == 0
+      ? null
+      : controller.selectedQuarter;
+  final period = quarter == null ? 'Annual' : 'Q$quarter';
+  final estimate = controller.superEstimate;
+  final bytes = pdf.basPdfBytes(
+    businessName: ws.businessName,
+    abn: ws.abn,
+    fyEnd: ws.taxYear,
+    quarter: quarter,
+    values: controller.basValues,
+    options: bas.optionValues(controller.extras, quarter),
+    superAmount: estimate?.amount,
+    superRate: estimate?.rate,
+    checkedOn: controller.atoRules.checkedOn,
+  );
+  await _deliverPdf(
+    controller,
+    'BAS ${_slug(ws.businessName)} ${ws.fy} $period.pdf',
+    bytes,
+    subject: 'BAS ${ws.fy} $period — ${ws.businessName}',
+  );
+}
+
+Future<void> shareRecordsPdf(
+  AppController controller,
+  String kind, {
+  required List<Map<String, Object?>> rows,
+  int? quarter,
+  String search = '',
+}) async {
+  final ws = controller.worksheet!;
+  final name = kind == 'income'
+      ? 'Income'
+      : kind == 'expenses'
+          ? 'Expenses'
+          : 'Wages';
+  final period = quarter == null ? 'All year' : 'Q$quarter';
+  final bytes = pdf.recordsPdfBytes(
+    kind: kind,
+    rows: rows,
+    businessName: ws.businessName,
+    abn: ws.abn,
+    fyEnd: ws.taxYear,
+    quarter: quarter,
+    search: search,
+  );
+  await _deliverPdf(
+    controller,
+    '$name ${_slug(ws.businessName)} ${ws.fy} $period.pdf',
+    bytes,
+    subject: '$name ${ws.fy} — ${ws.businessName}',
+  );
+}
+
+Future<void> shareReportPdfFile(
+  AppController controller,
+  ReportResult report,
+) async {
+  final ws = controller.worksheet!;
+  final bytes = pdf.reportPdfBytes(
+    report,
+    businessName: ws.businessName,
+    abn: ws.abn,
+    fyEnd: ws.taxYear,
+  );
+  await _deliverPdf(
+    controller,
+    '${_slug(report.title)} ${ws.fy} ${_stamp()}.pdf',
+    bytes,
+    subject: '${report.title} — ${ws.businessName}',
   );
 }
 
@@ -189,6 +281,19 @@ Future<void> showBasShareSheet(
           },
         ),
         _ShareOption(
+          icon: Icons.picture_as_pdf_outlined,
+          title: 'Export BAS PDF',
+          subtitle: 'A printable BAS summary with every label and total',
+          onTap: () async {
+            Navigator.of(ctx).pop();
+            try {
+              await shareBasPdfFile(controller);
+            } catch (error) {
+              if (context.mounted) _showError(context, error);
+            }
+          },
+        ),
+        _ShareOption(
           icon: Icons.content_copy_outlined,
           title: 'Copy summary',
           subtitle: 'Put the figures on the clipboard',
@@ -205,6 +310,51 @@ Future<void> showBasShareSheet(
             Navigator.of(ctx).pop();
             try {
               await shareQbsCopy(controller);
+            } catch (error) {
+              if (context.mounted) _showError(context, error);
+            }
+          },
+        ),
+      ],
+    ),
+  );
+}
+
+Future<void> showReportShareSheet(
+  BuildContext context,
+  AppController controller,
+  ReportResult report,
+) async {
+  final ws = controller.worksheet!;
+  await showBasSheet<void>(
+    context,
+    builder: (ctx) => SheetBody(
+      children: [
+        SheetHeader(
+          'Share this report',
+          subtitle: '${report.title} · FY ${ws.fy}',
+        ),
+        _ShareOption(
+          icon: Icons.picture_as_pdf_outlined,
+          title: 'Export as PDF',
+          subtitle: 'A formatted table with headers, totals and page numbers',
+          onTap: () async {
+            Navigator.of(ctx).pop();
+            try {
+              await shareReportPdfFile(controller, report);
+            } catch (error) {
+              if (context.mounted) _showError(context, error);
+            }
+          },
+        ),
+        _ShareOption(
+          icon: Icons.table_chart_outlined,
+          title: 'Export as CSV',
+          subtitle: 'The same table for a spreadsheet',
+          onTap: () async {
+            Navigator.of(ctx).pop();
+            try {
+              await shareReportCsvFile(controller, report);
             } catch (error) {
               if (context.mounted) _showError(context, error);
             }

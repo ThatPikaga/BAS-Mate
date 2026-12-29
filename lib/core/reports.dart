@@ -365,6 +365,46 @@ List<Map<String, Object?>> periodRows(
       .toList();
 }
 
+/// Filters a Records list the way the Records tab does: financial year,
+/// optional quarter (0/null means all year), free-text search and newest-first
+/// ordering. Used by both the screen and the PDF export so they always agree.
+List<Map<String, Object?>> filterRecordRows({
+  required String kind,
+  required List<Map<String, Object?>> rows,
+  required int fyEnd,
+  int quarter = 0,
+  String search = '',
+}) {
+  final needle = search.trim().toLowerCase();
+  String titleFor(Map<String, Object?> row) => switch (kind) {
+        'income' => (row['income_category'] ?? '').toString(),
+        'expenses' => (row['expense_category'] ?? '').toString(),
+        _ => (row['employee'] ?? '').toString(),
+      };
+  final amountKey = kind == 'wages' ? 'wage' : 'amount';
+  final out = rows.where((row) {
+    final q = quarterOf(row['entry_date'], fyEnd);
+    if (q == null) return false;
+    if (quarter != 0 && q != quarter) return false;
+    if (needle.isEmpty) return true;
+    final haystack = [
+      titleFor(row),
+      row['notes'] ?? '',
+      row['entry_date'] ?? '',
+      money(asDouble(row[amountKey])),
+    ].join(' ').toLowerCase();
+    return haystack.contains(needle);
+  }).toList();
+  out.sort((a, b) {
+    final dateCompare = (b['entry_date'] ?? '')
+        .toString()
+        .compareTo((a['entry_date'] ?? '').toString());
+    if (dateCompare != 0) return dateCompare;
+    return asInt(b['id']).compareTo(asInt(a['id']));
+  });
+  return out;
+}
+
 String _csvCell(Object? value) {
   final text = value?.toString() ?? '';
   if (text.contains(',') || text.contains('"') || text.contains('\n')) {

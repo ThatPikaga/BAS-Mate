@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/bas.dart' as bas;
 import '../../core/money.dart';
+import '../../core/reports.dart' as reports;
 import '../../data/app_controller.dart';
 import '../categories/categories_sheet.dart';
 import '../exporters.dart';
@@ -41,28 +42,13 @@ class _RecordsScreenState extends State<RecordsScreen> {
   List<Map<String, Object?>> get _filtered {
     final ws = widget.controller.worksheet;
     if (ws == null) return const [];
-    final needle = _search.trim().toLowerCase();
-    final rows = _rows.where((row) {
-      final q = bas.quarterOf(row['entry_date'], ws.taxYear);
-      if (q == null) return false;
-      if (_quarter != 0 && q != _quarter) return false;
-      if (needle.isEmpty) return true;
-      final haystack = [
-        _titleFor(row),
-        row['notes'] ?? '',
-        row['entry_date'] ?? '',
-        money(asDouble(row[_amountKey])),
-      ].join(' ').toLowerCase();
-      return haystack.contains(needle);
-    }).toList();
-    rows.sort((a, b) {
-      final dateCompare = (b['entry_date'] ?? '')
-          .toString()
-          .compareTo((a['entry_date'] ?? '').toString());
-      if (dateCompare != 0) return dateCompare;
-      return asInt(b['id']).compareTo(asInt(a['id']));
-    });
-    return rows;
+    return reports.filterRecordRows(
+      kind: _kind,
+      rows: _rows,
+      fyEnd: ws.taxYear,
+      quarter: _quarter,
+      search: _search,
+    );
   }
 
   String get _amountKey => _kind == 'wages' ? 'wage' : 'amount';
@@ -126,11 +112,6 @@ class _RecordsScreenState extends State<RecordsScreen> {
             ),
             actions: [
               IconButton(
-                tooltip: 'Scan a receipt',
-                icon: const Icon(Icons.document_scanner_outlined),
-                onPressed: () => startReceiptScan(context, widget.controller),
-              ),
-              IconButton(
                 tooltip: 'Categories',
                 icon: const Icon(Icons.sell_outlined),
                 onPressed: () =>
@@ -139,19 +120,31 @@ class _RecordsScreenState extends State<RecordsScreen> {
               PopupMenuButton<String>(
                 icon: const Icon(Icons.more_horiz),
                 onSelected: (value) async {
-                  if (value == 'csv') {
-                    try {
+                  try {
+                    if (value == 'pdf') {
+                      await shareRecordsPdf(
+                        widget.controller,
+                        _kind,
+                        rows: _filtered,
+                        quarter: _quarter == 0 ? null : _quarter,
+                        search: _search,
+                      );
+                    } else if (value == 'csv') {
                       await shareRecordsCsv(widget.controller, _kind);
-                    } catch (error) {
-                      if (context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text(error.toString())),
-                        );
-                      }
+                    }
+                  } catch (error) {
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text(error.toString())),
+                      );
                     }
                   }
                 },
                 itemBuilder: (context) => const [
+                  PopupMenuItem(
+                    value: 'pdf',
+                    child: Text('Export this list as PDF'),
+                  ),
                   PopupMenuItem(
                     value: 'csv',
                     child: Text('Export this list as CSV'),

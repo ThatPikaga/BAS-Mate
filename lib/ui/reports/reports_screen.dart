@@ -65,20 +65,14 @@ class _ReportsScreenState extends State<ReportsScreen> {
             ),
             actions: [
               IconButton(
-                tooltip: 'Share CSV',
+                tooltip: 'Share report',
                 icon: const Icon(Icons.ios_share),
                 onPressed: hasAnyData
-                    ? () async {
-                        try {
-                          await shareReportCsvFile(widget.controller, report);
-                        } catch (error) {
-                          if (context.mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(content: Text(error.toString())),
-                            );
-                          }
-                        }
-                      }
+                    ? () => showReportShareSheet(
+                          context,
+                          widget.controller,
+                          report,
+                        )
                     : null,
               ),
             ],
@@ -127,7 +121,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                 Text(
                   _kind == ReportKind.profitLoss
                       ? 'Profit and loss uses GST-exclusive figures, like the desktop app.'
-                      : 'Figures come from this worksheet only. Export the table with the share button.',
+                      : 'Figures come from this worksheet only. Export the table as PDF or CSV with the share button.',
                   style: context.text.bodySmall!.copyWith(fontSize: 11.5),
                 ),
               ],

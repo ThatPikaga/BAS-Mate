@@ -127,8 +127,8 @@ class _AppShellState extends State<AppShell> {
       chapter: 'Income, expenses & receipts',
       title: 'Scanning receipts on the device',
       body:
-          'Choose Expense, then Scan a receipt (or use the scanner icon in '
-          'Records). Take a photo or pick one from your library. The photo is '
+          'Choose Expense, then Scan a receipt (from the BAS quick actions or the '
+          'Records + button). Take a photo or pick one from your library. The photo is '
           'read on the device — ML Kit on Android, Tesseract in the browser — '
           'then checked line by line. The review screen lets you correct the '
           'merchant, date, total, category suggestion and alternatives, '
@@ -199,7 +199,8 @@ class _AppShellState extends State<AppShell> {
           'The BAS screen highlights rows that need attention and shows smart '
           'checks for GST anomalies, repeating bills, missing categories and '
           'empty quarters. The share button offers Share as text, Export BAS '
-          'CSV, Copy summary and Share the .qbs file. The footer records which '
+          'CSV, Export BAS PDF, Copy summary and Share the .qbs file. The footer '
+          'records which '
           'ATO rate table was used. OpenAusBAS only calculates from your .qbs '
           'data: it does not lodge a BAS, give tax advice or send anything to '
           'the ATO. Always check every figure against the ATO or your '
@@ -211,8 +212,8 @@ class _AppShellState extends State<AppShell> {
       chapter: 'Data health',
       title: 'Keeping the data healthy',
       body:
-          'Open Data health from the heart icon in the BAS app bar, the '
-          'warning banner or the quality card at the bottom. It confirms '
+          'Open Data health from the warning banner, the quality card at '
+          'the bottom of the BAS tab, or Settings → Data health. It confirms '
           'whether annual figures equal the four quarters, lists rows with '
           'missing dates, categories or employees, negative amounts, zero '
           'business use, out-of-year dates, invalid ABNs or GST that is not '
@@ -224,7 +225,7 @@ class _AppShellState extends State<AppShell> {
     ),
     TutorialStep(
       chapter: 'Reports & exports',
-      title: 'Reports and CSV exports',
+      title: 'Reports, PDF and CSV exports',
       body:
           'The Reports tab switches between Income, Expenses, Wages, Super '
           'and P&L, each with a summary card, a Month / Quarter / Year '
@@ -232,25 +233,27 @@ class _AppShellState extends State<AppShell> {
           'Without tax or Tax only for wages). Profit & loss shows income '
           'minus expenses excluding GST; Super shows superannuation recorded '
           'on wages. Swipe the table sideways to see every period. The share '
-          'icon exports the current report as CSV. Records also has Export '
-          'this list as CSV in its menu, and BAS/backup screens can share '
-          'their own files.',
+          'icon exports the current report as a formatted PDF or as CSV. '
+          'Records also has Export this list as PDF or CSV in its menu, and '
+          'BAS/backup screens can share their own files.',
       tabIndex: 2,
       targetKey: _tabKeys[2],
     ),
     TutorialStep(
       chapter: 'Reports & exports',
-      title: 'Sharing, CSV exports and .qbs copies',
+      title: 'Sharing, PDF/CSV exports and .qbs copies',
       body:
           'There are several ways to take your figures with you. On the BAS '
-          'tab, the share icon offers a plain-text summary, a BAS CSV with '
-          'every label code and amount, copying the summary, or sharing the '
-          'whole .qbs file. Reports has a share button for the current table '
-          'CSV, Records has Export this list as CSV in its menu, and Settings '
-          '→ Data can share a data file or a backup. On Android this opens the '
-          'share sheet; in the browser it downloads the file. CSV opens in any '
-          'spreadsheet, while a .qbs copy can be imported into OpenAusBAS '
-          'here, on another device, or in the desktop companion.',
+          'tab, the share icon offers a plain-text summary, a BAS PDF and CSV '
+          'with every label code and amount, copying the summary, or sharing '
+          'the whole .qbs file. Reports has a share button for the current '
+          'table as PDF or CSV, Records has Export this list as PDF or CSV in '
+          'its menu (PDF follows the selected kind, quarter and search), and '
+          'Settings → Data can share a data file or a backup. On Android this '
+          'opens the share sheet; in the browser it downloads the file. PDF is '
+          'ready to print or send, CSV opens in any spreadsheet, and a .qbs '
+          'copy can be imported into OpenAusBAS here, on another device, or '
+          'in the desktop companion.',
       tabIndex: 2,
       targetKey: _tabKeys[2],
     ),
@@ -281,9 +284,9 @@ class _AppShellState extends State<AppShell> {
           'and their total. Rows are grouped by month. Tap a row to edit it, '
           'or swipe left to delete after confirmation — a timestamped backup '
           'is made before every change. Use the + button for the shared '
-          'expense scan-or-type flow, the scanner icon to start a receipt, '
-          'the tag icon for Categories, and the ⋮ menu to export the current '
-          'list as CSV.',
+          'expense scan-or-type flow, the tag icon for Categories, and the '
+          '⋮ menu to export the current list as PDF (following kind, quarter '
+          'and search) or CSV.',
       tabIndex: 1,
       targetKey: _tabKeys[1],
     ),

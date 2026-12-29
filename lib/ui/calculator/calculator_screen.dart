@@ -105,10 +105,8 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
             icon: const Icon(Icons.more_horiz),
             onSelected: (value) {
               if (value == 'clear') _clear();
-              if (value == 'copy') _copySummary(r);
             },
             itemBuilder: (context) => const [
-              PopupMenuItem(value: 'copy', child: Text('Copy summary')),
               PopupMenuItem(value: 'clear', child: Text('Clear all fields')),
             ],
           ),

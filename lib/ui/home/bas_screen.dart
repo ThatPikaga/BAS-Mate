@@ -90,16 +90,6 @@ class BasScreen extends StatelessWidget {
               ),
             ),
             actions: [
-              Badge(
-                isLabelVisible: controller.warnings.isNotEmpty,
-                label: Text('${controller.warnings.length}'),
-                backgroundColor: context.tint.warningFg,
-                child: IconButton(
-                  tooltip: 'Data health',
-                  icon: const Icon(Icons.monitor_heart_outlined),
-                  onPressed: () => showDataHealthSheet(context, controller),
-                ),
-              ),
               IconButton(
                 tooltip: 'Share BAS',
                 icon: const Icon(Icons.ios_share),

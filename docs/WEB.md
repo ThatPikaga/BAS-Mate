@@ -17,7 +17,7 @@ shorter, more technical companion to this page.
 **What it is**
 
 - The same OpenAusBAS: worksheets, GST, PAYG withholding, BAS summaries, reports,
-  the calculator, categories, records and exports.
+  the calculator, categories, records and PDF/CSV exports.
 - A full **20-step guided tutorial** grouped into chapters, covering every screen
   and field with a scrollable card, Back/Next/Skip/Done, progress and chapter
   labels, and accessible semantics. It auto-shows once and can be replayed from
@@ -233,7 +233,7 @@ server copy to restore from.
 Back up regularly, and before you change phones or browsers:
 
 1. In OpenAusBAS: **Settings → Data**.
-2. **Back up now** takes a SQLite-consistent snapshot inside the app.
+2. **Backups → Back up now** takes a SQLite-consistent snapshot inside the app.
 3. **Share a copy of this file** (on the web build this downloads the `.qbs`
    file) and put it somewhere real: your computer's documents folder, a USB
    stick, your email to yourself, or cloud storage you already trust.
@@ -242,7 +242,7 @@ Back up regularly, and before you change phones or browsers:
 
 To restore or move your books:
 
-- **Settings → Data → Import a .qbs file**, choose the backup. It replaces the
+- **Settings → Data → Data files → Import a .qbs file**, choose the backup. It replaces the
   current data after importing.
 - Or on the Android app, import the same `.qbs` file. The file format is
   identical; that is how you carry your books between the web and APK versions.
@@ -268,7 +268,7 @@ Optional Google Drive backup/sync between OpenAusBAS and OpenAusBAS-Desktop
 | Certificate warning on every visit | The CA was not installed, or was installed for the wrong profile (iOS needs the extra Trust step) | Re-do section 6. On iOS check **Certificate Trust Settings**, not just the profile. |
 | Camera does not open for a receipt photo | Browser camera permission, or an insecure `http://` page | Allow camera for the site in the browser's site settings. Use the HTTPS address: browsers block the camera on plain `http://` LAN pages. |
 | Receipt OCR is slow or wrong | Old phone, blurry photo, or unusual receipt font | Crop to the total line, use good light, and type the amount by hand if needed. OCR runs on the phone; a slow phone is slow, and nothing is uploaded. |
-| Data disappeared after "clear browsing data" | Browser storage was wiped | Restore the most recent `.qbs` backup: **Settings → Data → Import a .qbs file**. This is why section 7 matters. |
+| Data disappeared after "clear browsing data" | Browser storage was wiped | Restore the most recent `.qbs` backup: **Settings → Data → Data files → Import a .qbs file**. This is why section 7 matters. |
 | App still shows the old version after an update | The service worker is serving the cached shell | Close the app fully and reopen it, or reload twice. Restarting the server does not change the build; rebuild with `bash tools/build-web.sh` first. The hosted app also checks `version.json` and offers **New version available → Update**. |
 | Tutorial shows again after every reload/PWA restart | An older build did not flush `config.json` before closing, or site data was cleared | Use 0.5.0+ where completing/skipping waits for the IndexedDB flush; complete or skip once, or restore a backup if site data was cleared. Replay it on demand from **Settings → Tutorial**. |
 | Page works on the computer but not the phone | The address used is `localhost` or `127.0.0.1` | On the phone use the **LAN** address (`192.168.x.x`) or scan the QR code; `localhost` always means "this phone". |

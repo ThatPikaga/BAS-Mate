@@ -1,5 +1,40 @@
 # Changelog
 
+## 0.6.0
+
+### Added
+
+- **PDF export everywhere the desktop app offers it**: Records lists
+  (Income, Expenses, Wages), the BAS share sheet and Reports now export real
+  PDF bytes offline on Android and web through the existing share/download
+  layer with `application/pdf`.
+- **Records PDFs** follow the selected kind, quarter filter and search, and
+  include the desktop-style detailed columns, business name and ABN header,
+  right-aligned money, a totals row, page breaks and page footers.
+- **BAS PDF** includes the BAS title, ABN, period, summary fields/totals,
+  superannuation estimate, reconciliation and the not-tax-advice disclaimer.
+- **Report PDFs** include the report title, business/ABN/FY subtitle, table
+  headers, rows, bold totals and page numbers, alongside the existing CSV
+  option in the Reports share sheet.
+- Dependency-free pure-Dart PDF writer (`lib/core/pdf.dart`) ported from the
+  desktop app, with unit tests for real `%PDF` output, labels, rows, totals and
+  multi-page footers.
+
+### Changed
+
+- Version bumped to 0.6.0+7.
+
+### Removed
+
+- Removed redundant controls to reduce clutter: the Records toolbar scan-receipt
+  icon (the + button still offers Scan a receipt / Type it in), the BAS app-bar
+  Data health heart icon (warning banner, quality card and Settings → Data
+  health remain), Settings' duplicate Import and Back up now tiles (available
+  inside Data files and Backups), and the calculator menu's duplicate Copy
+  summary item (still on the workings sheet).
+- Updated the in-app tutorial, README and web docs for PDF export and the
+  simplified controls.
+
 ## 0.5.1
 
 ### Added

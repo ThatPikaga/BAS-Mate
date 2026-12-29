@@ -9,7 +9,6 @@ import '../../data/qbs_database.dart';
 import '../../receipts/models.dart';
 import '../../services/sound_service.dart';
 import '../exporters.dart';
-import '../import_export.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
 import 'worksheet_sheets.dart';
@@ -74,63 +73,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                   _tile(
                     context,
-                    icon: Icons.file_open_outlined,
-                    title: 'Import a .qbs file',
-                    subtitle: 'Copy a file from your downloads or another app',
-                    onTap: () async {
-                      try {
-                        final count = await pickAndImportQbs(
-                          context,
-                          controller,
-                        );
-                        if (count != null && context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(
-                                'Imported $count worksheet${count == 1 ? '' : 's'}',
-                              ),
-                            ),
-                          );
-                        }
-                      } catch (error) {
-                        if (context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(
-                                error.toString().replaceFirst(
-                                  'InvalidQbsException: ',
-                                  '',
-                                ),
-                              ),
-                              backgroundColor: context.scheme.error,
-                            ),
-                          );
-                        }
-                      }
-                    },
-                  ),
-                  _tile(
-                    context,
                     icon: Icons.ios_share,
                     title: 'Share a copy of this file',
                     subtitle: 'For your accountant, or another device',
                     onTap: () => shareQbsCopy(controller),
-                  ),
-                  _tile(
-                    context,
-                    icon: Icons.save_outlined,
-                    title: 'Back up now',
-                    subtitle: 'A consistent snapshot taken by SQLite',
-                    onTap: () {
-                      final path = controller.createBackupNow();
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            'Backup written: ${path.split('/').last}',
-                          ),
-                        ),
-                      );
-                    },
                   ),
                   _tile(
                     context,
@@ -251,7 +197,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   _tile(
                     context,
                     icon: Icons.offline_bolt_outlined,
-                    title: 'OpenAusBAS 0.5.0',
+                    title: 'OpenAusBAS 0.6.0',
                     subtitle: 'No network code runs unless you check rates or use cloud backup',
                   ),
                   _tile(

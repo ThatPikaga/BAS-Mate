@@ -49,7 +49,7 @@ same Dart/Flutter source. The desktop companion, OpenAusBAS-Desktop, shares the
 | **BAS** | G1, G2, G3, G10, G11, 1A, 1B, W1–W5, 5A, 5B, 6A, 6B, 1C–1F, 7, 7C, 7D, 8A, 8B and 9, for each quarter or the full year. |
 | **Records** | Income, expenses and wages with search, quarter filters, category search, duplicate confirmation and swipe-to-delete with a backup. |
 | **Receipts** | On-device OCR (ML Kit on Android, Tesseract in the browser), parsing, category suggestions and a review screen before anything is saved. |
-| **Reports** | Income, expenses, wages, super and profit & loss by month, quarter or year, with CSV export. |
+| **Reports** | Income, expenses, wages, super and profit & loss by month, quarter or year, with PDF and CSV export. |
 | **Calculator** | A BAS/GST/PAYG scratchpad with what-if fields, workings and copy/share. |
 | **Data** | Real `.qbs` files, automatic timestamped backups, import/export, and data-health checks. |
 | **Tutorial** | A 20-step, chaptered, scrollable guided tour covering every workflow and field, replayable from Settings. |
@@ -66,7 +66,7 @@ System/Light/Dark appearance setting.
   <tr>
     <td width="33%"><img src="docs/screenshots/bas.png" alt="BAS screen with quarterly GST and PAYG figures"><br><sub><b>BAS</b> — quarterly or annual payment/refund and label groups</sub></td>
     <td width="33%"><img src="docs/screenshots/records.png" alt="Records screen listing income transactions"><br><sub><b>Records</b> — income, expenses and wages with search and filters</sub></td>
-    <td width="33%"><img src="docs/screenshots/reports.png" alt="Reports screen with profit and loss"><br><sub><b>Reports</b> — category and P&amp;L tables with CSV export</sub></td>
+    <td width="33%"><img src="docs/screenshots/reports.png" alt="Reports screen with profit and loss"><br><sub><b>Reports</b> — category and P&amp;L tables with PDF and CSV export</sub></td>
   </tr>
   <tr>
     <td width="33%"><img src="docs/screenshots/calculator.png" alt="BAS scratchpad calculator with GST and PAYG fields"><br><sub><b>Calc</b> — BAS/GST/PAYG scratchpad</sub></td>
@@ -136,8 +136,11 @@ loaded.
 - **Reports:** income, expenses, wages, superannuation and profit & loss, with
   month, quarter and annual views and GST-inclusive, GST-exclusive or GST-only
   modes (tax included/excluded/only for wages).
-- **Exports:** BAS summary text, BAS CSV, Records CSV, report CSV and `.qbs`
-  copies through the Android share sheet or browser download.
+- **Exports:** BAS summary text, BAS PDF, BAS CSV, Records PDF and CSV,
+  report PDF and CSV, and `.qbs` copies through the Android share sheet or
+  browser download. Records PDFs follow the selected kind, quarter filter and
+  search, and include a totals row; report PDFs include headers, totals and
+  page numbers.
 - **Files and backups:** multiple `.qbs` data files, multiple worksheets per
   file, automatic timestamped backups before the first change and before
   restores, manual backups, one-tap restore with a safety copy, and validated
@@ -158,10 +161,11 @@ The first launch opens a **20-step spotlight tour grouped into 12 chapters**:
    7/7C/7D, 8A/8B/9, extras, PAYG instalment method, sharing warnings and the
    lodging disclaimer.
 6. Data health — checks, warnings and backup link.
-7. Reports & exports — report kinds, periods, GST modes, CSV and `.qbs` sharing.
+7. Reports & exports — report kinds, periods, GST modes, PDF/CSV and `.qbs`
+   sharing.
 8. Calculator — GST/PAYG scratchpad fields, option 3, extras and workings.
 9. Records — tabs, search, filters, grouped rows, editing, deleting, receipt
-   long-press actions and CSV export.
+   long-press actions and PDF/CSV export.
 10. Cloud sync & backups — data files, automatic backups, restore/import and
     optional Google Drive sync/conflicts.
 11. Settings & updates — worksheet card, appearance, ATO rates, browser install,
@@ -237,7 +241,7 @@ Full publisher and troubleshooting steps are in
   show the **New version available** prompt.
 - **Clearing storage:** clearing browser site data, clearing app storage or
   uninstalling the browser/app removes local books. Keep `.qbs` copies in
-  **Settings → Data** and use **Back up now** / **Share a copy of this file**.
+  **Settings → Data** and use **Backups → Back up now** / **Share a copy of this file**.
 - **Receipt photos:** OCR runs on the device (ML Kit bundled in Android,
   Tesseract assets bundled in the web build). Photos stay in the local `.qbs`
   unless you export or sync it.
@@ -358,7 +362,7 @@ test/                   unit and widget tests
 | Camera does not open for receipts | Allow camera permission for the site; use HTTPS rather than plain HTTP on a LAN address. |
 | Receipt OCR is slow or wrong | Use good light, crop to the receipt, or type the expense by hand; OCR runs entirely on the device. |
 | `sqlite3.wasm` missing warning | Place the sqlite3.dart release matching `pubspec.lock` in `web/sqlite3.wasm` and rebuild. The built app cannot open a browser database without it. |
-| Data disappeared after clearing browser/app data | Browser storage was wiped. Restore the latest `.qbs` with **Settings → Data → Import a .qbs file**. |
+| Data disappeared after clearing browser/app data | Browser storage was wiped. Restore the latest `.qbs` with **Settings → Data → Data files → Import a .qbs file**. |
 | Google Sign-In says not configured | The build has no OAuth client ID. Fill `assets/google_auth.json` or build with `GOOGLE_OAUTH_CLIENT_ID=...`; see `docs/CLOUD_SYNC.md`. |
 | Google sign-in 403 / `PERMISSION_DENIED` | Enable **People API** and **Google Drive API** in the same Cloud project; add the account as a Test user or publish the consent screen. |
 | `redirect_uri_mismatch` on web | Add the exact origin (scheme, host, port) to Authorised JavaScript origins and the same URL with `/` to Authorised redirect URIs. |
@@ -372,7 +376,7 @@ More detail: [`docs/WEB.md`](docs/WEB.md), [`docs/HOSTING.md`](docs/HOSTING.md),
 
 ## Version
 
-Current version: **0.5.1+6**. See [`CHANGELOG.md`](CHANGELOG.md) for the release
+Current version: **0.6.0+7**. See [`CHANGELOG.md`](CHANGELOG.md) for the release
 history.
 
 ## Contributing and license
