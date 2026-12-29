@@ -129,8 +129,16 @@ class _RecordsScreenState extends State<RecordsScreen> {
                         quarter: _quarter == 0 ? null : _quarter,
                         search: _search,
                       );
-                    } else if (value == 'csv') {
-                      await shareRecordsCsv(widget.controller, _kind);
+                    } else if (value == 'csv' || value == 'tsv') {
+                      await shareRecordsTable(
+                        widget.controller,
+                        _kind,
+                        rows: _filtered,
+                        quarter: _quarter == 0 ? null : _quarter,
+                        format: value == 'tsv'
+                            ? reports.TableFormat.tsv
+                            : reports.TableFormat.csv,
+                      );
                     }
                   } catch (error) {
                     if (context.mounted) {
@@ -148,6 +156,10 @@ class _RecordsScreenState extends State<RecordsScreen> {
                   PopupMenuItem(
                     value: 'csv',
                     child: Text('Export this list as CSV'),
+                  ),
+                  PopupMenuItem(
+                    value: 'tsv',
+                    child: Text('Export this list as TSV'),
                   ),
                 ],
               ),

@@ -1183,27 +1183,6 @@ class AppController extends ChangeNotifier {
     );
   }
 
-  String csvFor(String kind) {
-    final ws = _requireWorksheet();
-    final quarter = _selectedQuarter == 0 ? null : _selectedQuarter;
-    return switch (kind) {
-      'income' => reports.incomeCsv(_income, ws.taxYear, quarter),
-      'expenses' => reports.expenseCsv(_expenses, ws.taxYear, quarter),
-      'wages' => reports.wagesCsv(_wages, ws.taxYear, quarter),
-      _ => throw ArgumentError('unknown CSV kind $kind'),
-    };
-  }
-
-  String reportCsv(reports.ReportResult report) => reports.reportCsv(report);
-
-  /// Writes a text export into the app's exports folder and returns the file.
-  AppFile writeExport(String fileName, String contents) {
-    final safe = fileName.replaceAll(RegExp(r'[\\/:*?"<>|]'), '-');
-    final path = joinPath(paths.exportsDir, safe);
-    paths.fs.writeString(path, contents);
-    return AppFile(path: path, size: contents.length, modified: DateTime.now());
-  }
-
   // ---- rates / theme ---------------------------------------------------
   Future<bool> checkRulesForUpdates() async {
     _busy = true;

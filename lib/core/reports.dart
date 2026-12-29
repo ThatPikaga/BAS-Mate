@@ -337,37 +337,96 @@ ReportResult buildReport({
 }
 
 // ---------------------------------------------------------------------------
-// CSV exports — column names match the desktop app.
+// Delimited exports (CSV and TSV) and the Records cells shared with the PDF.
 // ---------------------------------------------------------------------------
 
-const List<String> incomeCsvHead = [
-  'Date', 'Category', 'Income With GST', 'GST-Free Income', 'Export Income',
-  'Income Total', 'Income Net GST', 'GST Received', 'Notes',
+/// The delimited formats a table can be shared as: CSV for spreadsheets that
+/// expect commas, TSV for tools that take tabs.
+enum TableFormat {
+  csv(delimiter: ',', extension: 'csv'),
+  tsv(delimiter: '\t', extension: 'tsv');
+
+  const TableFormat({required this.delimiter, required this.extension});
+
+  final String delimiter;
+  final String extension;
+}
+
+const List<String> _incomeHead = [
+  'Date', 'Category', 'Income with GST', 'GST-Free Income', 'Export Income',
+  'Income Total', 'Income Net', 'GST Received', 'Notes',
 ];
-const List<String> expenseCsvHead = [
-  'Date', 'Category', 'Non-Capital_', 'Capital', '% Business Use',
+const List<String> _expenseHead = [
+  'Date', 'Category', 'Non-Capital', 'Capital', '% Use',
   'Business Cost', 'Net GST', 'GST Paid', 'Notes',
 ];
-const List<String> wagesCsvHead = [
+const List<String> _wagesHead = [
   'Date', 'Employee', 'Wage', 'Withheld Type', 'Withheld',
   'Superannuation', 'Notes',
 ];
 
-List<Map<String, Object?>> periodRows(
-    List<Map<String, Object?>> rows, int fyEnd, int? quarter) {
-  if (quarter == null) {
-    return rows
-        .where((r) => quarterOf(r['entry_date'], fyEnd) != null)
-        .toList();
+/// Column headers of a Records list (`income`, `expenses` or `wages`).
+List<String> recordsHead(String kind) => switch (kind) {
+      'income' => _incomeHead,
+      'expenses' => _expenseHead,
+      'wages' => _wagesHead,
+      _ => throw ArgumentError('unknown records kind $kind'),
+    };
+
+/// The cells of one Records row, in [recordsHead] order. The PDF, CSV and TSV
+/// all draw from this, so the three always show the same figures.
+List<Object?> recordCells(String kind, Map<String, Object?> r) {
+  switch (kind) {
+    case 'income':
+      final type = (r['income_type'] ?? '').toString().toLowerCase();
+      final amount = asDouble(r['amount']);
+      return [
+        r['entry_date'] ?? '',
+        r['income_category'] ?? '',
+        roundCents(type.contains('with gst') ? amount : 0),
+        roundCents(
+            type.contains('gst-free') || type.contains('gst free') ? amount : 0),
+        roundCents(type.contains('export') ? amount : 0),
+        roundCents(amount),
+        roundCents(asDouble(r['nett_gst'])),
+        roundCents(asDouble(r['gst'])),
+        r['notes'] ?? '',
+      ];
+    case 'expenses':
+      final type = (r['expense_type'] ?? '').toString().toLowerCase();
+      final amount = asDouble(r['amount']);
+      final isCapital = type.contains('capital') &&
+          !type.contains('non-capital') &&
+          !type.contains('non capital');
+      return [
+        r['entry_date'] ?? '',
+        r['expense_category'] ?? '',
+        roundCents(isCapital ? 0 : amount),
+        roundCents(isCapital ? amount : 0),
+        asInt(r['business_use'], 100),
+        roundCents(asDouble(r['business_amount'])),
+        roundCents(asDouble(r['nett_gst'])),
+        roundCents(asDouble(r['gst'])),
+        r['notes'] ?? '',
+      ];
+    case 'wages':
+      return [
+        r['entry_date'] ?? '',
+        r['employee'] ?? '',
+        roundCents(asDouble(r['wage'])),
+        r['withheld_type'] ?? '',
+        roundCents(asDouble(r['withheld'])),
+        roundCents(asDouble(r['superannuation'])),
+        r['notes'] ?? '',
+      ];
+    default:
+      throw ArgumentError('unknown records kind $kind');
   }
-  return rows
-      .where((r) => quarterOf(r['entry_date'], fyEnd) == quarter)
-      .toList();
 }
 
 /// Filters a Records list the way the Records tab does: financial year,
 /// optional quarter (0/null means all year), free-text search and newest-first
-/// ordering. Used by both the screen and the PDF export so they always agree.
+/// ordering. Used by the screen and every export so they always agree.
 List<Map<String, Object?>> filterRecordRows({
   required String kind,
   required List<Map<String, Object?>> rows,
@@ -407,89 +466,63 @@ List<Map<String, Object?>> filterRecordRows({
 
 String _csvCell(Object? value) {
   final text = value?.toString() ?? '';
-  if (text.contains(',') || text.contains('"') || text.contains('\n')) {
-    return '"${text.replaceAll('"', '""')}"';
-  }
-  return text;
+  final needsQuotes = text.contains(',') ||
+      text.contains('"') ||
+      text.contains('\n') ||
+      text.contains('\r');
+  return needsQuotes ? '"${text.replaceAll('"', '""')}"' : text;
 }
 
-String _csv(List<String> head, List<List<Object?>> rows) {
-  final buffer = StringBuffer();
-  buffer.writeln(head.map(_csvCell).join(','));
+/// TSV keeps one record per line, so tabs and line breaks inside a cell become
+/// spaces (the same rule the desktop app uses) and cells are never quoted.
+String _tsvCell(Object? value) => (value?.toString() ?? '')
+    .replaceAll(RegExp(r'[\t\r\n]+'), ' ')
+    .trim();
+
+/// Delimited text for a header row and data rows, one record per line.
+String delimitedText(
+    List<String> head, List<List<Object?>> rows, TableFormat format) {
+  String cell(Object? value) => switch (format) {
+        TableFormat.csv => _csvCell(value),
+        TableFormat.tsv => _tsvCell(value),
+      };
+  final buffer = StringBuffer()
+    ..writeln(head.map(cell).join(format.delimiter));
   for (final row in rows) {
-    buffer.writeln(row.map(_csvCell).join(','));
+    buffer.writeln(row.map(cell).join(format.delimiter));
   }
   return buffer.toString();
 }
 
-String incomeCsv(
-    List<Map<String, Object?>> rows, int fyEnd, int? quarter) {
-  final out = <List<Object?>>[];
-  for (final r in periodRows(rows, fyEnd, quarter)) {
-    final type = (r['income_type'] ?? '').toString().toLowerCase();
-    final amount = asDouble(r['amount']);
-    out.add([
-      r['entry_date'],
-      r['income_category'],
-      roundCents(type.contains('with gst') ? amount : 0),
-      roundCents(
-          type.contains('gst-free') || type.contains('gst free') ? amount : 0),
-      roundCents(type.contains('export') ? amount : 0),
-      roundCents(amount),
-      roundCents(asDouble(r['nett_gst'])),
-      roundCents(asDouble(r['gst'])),
-      r['notes'] ?? '',
-    ]);
-  }
-  return _csv(incomeCsvHead, out);
+/// A Records list as CSV or TSV. Pass the rows exactly as the Records tab
+/// shows them (see [filterRecordRows]).
+String recordsTable(
+    String kind, List<Map<String, Object?>> rows, TableFormat format) {
+  return delimitedText(
+      recordsHead(kind), [for (final r in rows) recordCells(kind, r)], format);
 }
 
-String expenseCsv(
-    List<Map<String, Object?>> rows, int fyEnd, int? quarter) {
-  final out = <List<Object?>>[];
-  for (final r in periodRows(rows, fyEnd, quarter)) {
-    final type = (r['expense_type'] ?? '').toString().toLowerCase();
-    final amount = asDouble(r['amount']);
-    final isCapital = type.contains('capital') &&
-        !type.contains('non-capital') &&
-        !type.contains('non capital');
-    out.add([
-      r['entry_date'],
-      r['expense_category'],
-      roundCents(isCapital ? 0 : amount),
-      roundCents(isCapital ? amount : 0),
-      r['business_use'],
-      roundCents(asDouble(r['business_amount'])),
-      roundCents(asDouble(r['nett_gst'])),
-      roundCents(asDouble(r['gst'])),
-      r['notes'] ?? '',
-    ]);
-  }
-  return _csv(expenseCsvHead, out);
-}
+/// A Reports table as CSV or TSV, exactly as it is on screen.
+String reportTable(ReportResult report, TableFormat format) =>
+    delimitedText(report.headers, report.rows, format);
 
-String wagesCsv(
-    List<Map<String, Object?>> rows, int fyEnd, int? quarter) {
-  final out = <List<Object?>>[];
-  for (final r in periodRows(rows, fyEnd, quarter)) {
-    out.add([
-      r['entry_date'],
-      r['employee'],
-      roundCents(asDouble(r['wage'])),
-      r['withheld_type'],
-      roundCents(asDouble(r['withheld'])),
-      roundCents(asDouble(r['superannuation'])),
-      r['notes'] ?? '',
-    ]);
-  }
-  return _csv(wagesCsvHead, out);
-}
-
-String reportCsv(ReportResult report) {
-  final out = <List<Object?>>[
-    for (final row in report.rows) row,
+/// The BAS labels, ATO codes and amounts (non-zero fields and the totals), as
+/// CSV or TSV.
+String basTable({
+  required String fy,
+  required String period,
+  required Map<String, double> values,
+  required TableFormat format,
+}) {
+  final rows = <List<Object?>>[
+    ['Financial year', fy, ''],
+    ['Period', period, ''],
+    for (final key in fieldKeys)
+      if ((values[key] ?? 0).abs() > 0.00001 ||
+          const ['8A', '8B', '9'].contains(key))
+        [basLabels[key] ?? key, key, (values[key] ?? 0).toStringAsFixed(2)],
   ];
-  return _csv(report.headers, out);
+  return delimitedText(const ['Label', 'Code', 'Amount'], rows, format);
 }
 
 /// A shareable plain-text BAS summary.

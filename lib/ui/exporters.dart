@@ -15,6 +15,12 @@ import 'widgets/common.dart';
 String _slug(String text) =>
     text.replaceAll(RegExp(r'[^A-Za-z0-9]+'), '-').replaceAll(RegExp('-+'), '-');
 
+String _recordsName(String kind) => switch (kind) {
+      'income' => 'Income',
+      'expenses' => 'Expenses',
+      _ => 'Wages',
+    };
+
 String _stamp() {
   final now = DateTime.now();
   return '${now.year}${now.month.toString().padLeft(2, '0')}'
@@ -65,26 +71,6 @@ Future<void> shareStoredFile(AppController controller, AppFile file) async {
   );
 }
 
-String basCsv(AppController controller) {
-  final ws = controller.worksheet!;
-  final period = controller.isAnnual
-      ? 'Annual'
-      : '${bas.quarterShort[controller.selectedQuarter]}'
-          ' ${bas.quarterMonths[controller.selectedQuarter]}';
-  final buffer = StringBuffer()
-    ..writeln('Label,Code,Amount')
-    ..writeln('Financial year,${ws.fy},')
-    ..writeln('Period,$period,');
-  for (final key in bas.fieldKeys) {
-    final value = controller.basValues[key] ?? 0;
-    if (value.abs() > 0.00001 ||
-        const ['8A', '8B', '9'].contains(key)) {
-      buffer.writeln('"${bas.basLabels[key]}",$key,${value.toStringAsFixed(2)}');
-    }
-  }
-  return buffer.toString();
-}
-
 Future<void> shareBasSummary(AppController controller) async {
   final ws = controller.worksheet!;
   final period = controller.isAnnual ? 'Annual' : 'Q${controller.selectedQuarter}';
@@ -103,15 +89,25 @@ Future<void> copyBasSummary(BuildContext context, AppController controller) asyn
   }
 }
 
-Future<void> shareBasCsvFile(AppController controller) async {
+Future<void> shareBasTable(
+  AppController controller,
+  TableFormat format,
+) async {
   final ws = controller.worksheet!;
-  final period = controller.isAnnual
+  final quarter = controller.isAnnual ? null : controller.selectedQuarter;
+  final period = quarter == null ? 'Annual' : 'Q$quarter';
+  final periodText = quarter == null
       ? 'Annual'
-      : 'Q${controller.selectedQuarter}';
+      : '${bas.quarterShort[quarter]} ${bas.quarterMonths[quarter]}';
   await _deliver(
     controller,
-    'BAS ${_slug(ws.businessName)} ${ws.fy} $period.csv',
-    basCsv(controller),
+    'BAS ${_slug(ws.businessName)} ${ws.fy} $period.${format.extension}',
+    basTable(
+      fy: ws.fy,
+      period: periodText,
+      values: controller.basValues,
+      format: format,
+    ),
     subject: 'BAS ${ws.fy} $period — ${ws.businessName}',
   );
 }
@@ -150,11 +146,7 @@ Future<void> shareRecordsPdf(
   String search = '',
 }) async {
   final ws = controller.worksheet!;
-  final name = kind == 'income'
-      ? 'Income'
-      : kind == 'expenses'
-          ? 'Expenses'
-          : 'Wages';
+  final name = _recordsName(kind);
   final period = quarter == null ? 'All year' : 'Q$quarter';
   final bytes = pdf.recordsPdfBytes(
     kind: kind,
@@ -192,36 +184,37 @@ Future<void> shareReportPdfFile(
   );
 }
 
-Future<void> shareRecordsCsv(
+/// Shares a Records list as CSV or TSV. [rows] must be the rows the Records tab
+/// shows (kind, quarter, search and order already applied), so the file always
+/// matches the screen.
+Future<void> shareRecordsTable(
   AppController controller,
-  String kind,
-) async {
+  String kind, {
+  required List<Map<String, Object?>> rows,
+  int? quarter,
+  required TableFormat format,
+}) async {
   final ws = controller.worksheet!;
-  final period = controller.isAnnual
-      ? 'Annual'
-      : 'Q${controller.selectedQuarter}';
-  final name = kind == 'income'
-      ? 'Income'
-      : kind == 'expenses'
-          ? 'Expenses'
-          : 'Wages';
+  final period = quarter == null ? 'All year' : 'Q$quarter';
+  final name = _recordsName(kind);
   await _deliver(
     controller,
-    '$name ${_slug(ws.businessName)} ${ws.fy} $period.csv',
-    controller.csvFor(kind),
+    '$name ${_slug(ws.businessName)} ${ws.fy} $period.${format.extension}',
+    recordsTable(kind, rows, format),
     subject: '$name ${ws.fy} — ${ws.businessName}',
   );
 }
 
-Future<void> shareReportCsvFile(
+Future<void> shareReportTable(
   AppController controller,
   ReportResult report,
+  TableFormat format,
 ) async {
   final ws = controller.worksheet!;
   await _deliver(
     controller,
-    '${_slug(report.title)} ${ws.fy} ${_stamp()}.csv',
-    controller.reportCsv(report),
+    '${_slug(report.title)} ${ws.fy} ${_stamp()}.${format.extension}',
+    reportTable(report, format),
     subject: '${report.title} — ${ws.businessName}',
   );
 }
@@ -274,7 +267,20 @@ Future<void> showBasShareSheet(
           onTap: () async {
             Navigator.of(ctx).pop();
             try {
-              await shareBasCsvFile(controller);
+              await shareBasTable(controller, TableFormat.csv);
+            } catch (error) {
+              if (context.mounted) _showError(context, error);
+            }
+          },
+        ),
+        _ShareOption(
+          icon: Icons.format_list_bulleted_outlined,
+          title: 'Export BAS TSV',
+          subtitle: 'The same table, tab-separated for spreadsheets',
+          onTap: () async {
+            Navigator.of(ctx).pop();
+            try {
+              await shareBasTable(controller, TableFormat.tsv);
             } catch (error) {
               if (context.mounted) _showError(context, error);
             }
@@ -354,7 +360,20 @@ Future<void> showReportShareSheet(
           onTap: () async {
             Navigator.of(ctx).pop();
             try {
-              await shareReportCsvFile(controller, report);
+              await shareReportTable(controller, report, TableFormat.csv);
+            } catch (error) {
+              if (context.mounted) _showError(context, error);
+            }
+          },
+        ),
+        _ShareOption(
+          icon: Icons.format_list_bulleted_outlined,
+          title: 'Export as TSV',
+          subtitle: 'The same table, tab-separated for spreadsheets',
+          onTap: () async {
+            Navigator.of(ctx).pop();
+            try {
+              await shareReportTable(controller, report, TableFormat.tsv);
             } catch (error) {
               if (context.mounted) _showError(context, error);
             }
