@@ -240,10 +240,20 @@ self.addEventListener('fetch', function (event) {
   }
 });
 
-/* Let the page ask a freshly installed worker to take over (used by the
- * "Reload to finish updating" hint in the app shell). */
+/* Let the page ask a freshly installed worker to take over when the person
+ * accepts a new app version (the in-app update prompt), and let it clear stale
+ * caches before the reload so the next page load gets the new build. */
 self.addEventListener('message', function (event) {
-  if (event.data === 'skip-waiting') {
+  var data = event.data;
+  var type = data && typeof data === 'object' ? data.type : data;
+  if (type === 'skip-waiting' || type === 'SKIP_WAITING') {
     self.skipWaiting();
+  } else if (type === 'clear-caches' || type === 'BAS_MATE_CLEAR_CACHES') {
+    var clearing = caches.keys().then(function (keys) {
+      return Promise.all(keys.map(function (key) {
+        return caches.delete(key);
+      }));
+    }).catch(function () { /* no Cache API */ });
+    if (event.waitUntil) event.waitUntil(clearing);
   }
 });

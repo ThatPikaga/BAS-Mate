@@ -29,6 +29,10 @@ void main() {
     DemoData.build(paths, taxYear: 2027);
     controller = AppController(paths);
     await controller.init();
+    // These tests are about the existing screens; opt out of the first-launch
+    // tutorial overlay (covered by its own widget tests).
+    controller.config.tutorialSeen = true;
+    await controller.config.save(paths);
   });
 
   tearDown(() async {

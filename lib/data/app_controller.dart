@@ -99,6 +99,17 @@ class AppController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Whether the first-launch guided tour has been completed or skipped.
+  bool get tutorialSeen => config.tutorialSeen;
+
+  /// Remember that the tour has been seen, so it only auto-shows once.
+  void markTutorialSeen() {
+    if (config.tutorialSeen) return;
+    config.tutorialSeen = true;
+    unawaited(config.save(paths));
+    notifyListeners();
+  }
+
   bool get soundEffectsEnabled => config.soundEffects;
 
   void setSoundEffects(bool enabled) {

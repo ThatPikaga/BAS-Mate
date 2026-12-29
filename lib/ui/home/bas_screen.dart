@@ -6,7 +6,7 @@ import '../../core/rules.dart';
 import '../../data/app_controller.dart';
 import '../exporters.dart';
 import '../home/extras_sheet.dart';
-import '../records/transaction_editor.dart';
+import '../records/add_transaction_flow.dart';
 import '../settings/worksheet_sheets.dart';
 import 'insights.dart';
 import '../theme/app_theme.dart';
@@ -177,31 +177,46 @@ class BasScreen extends StatelessWidget {
       children: [
         Expanded(
           child: _QuickAction(
+            key: const Key('quick-income'),
             icon: Icons.south_west,
             label: 'Income',
             tint: context.tint.income,
             ink: context.scheme.primary,
-            onTap: () => showTxnEditor(context, controller, kind: 'income'),
+            onTap: () => openAddTransactionFlow(
+              context,
+              controller,
+              kind: 'income',
+            ),
           ),
         ),
         const SizedBox(width: 8),
         Expanded(
           child: _QuickAction(
+            key: const Key('quick-expense'),
             icon: Icons.north_east,
             label: 'Expense',
             tint: context.tint.expense,
             ink: const Color(0xFFA95F26),
-            onTap: () => showTxnEditor(context, controller, kind: 'expenses'),
+            onTap: () => openAddTransactionFlow(
+              context,
+              controller,
+              kind: 'expenses',
+            ),
           ),
         ),
         const SizedBox(width: 8),
         Expanded(
           child: _QuickAction(
+            key: const Key('quick-wages'),
             icon: Icons.person_add_alt_1_outlined,
             label: 'Wage',
             tint: context.tint.wages,
             ink: const Color(0xFF8F710F),
-            onTap: () => showTxnEditor(context, controller, kind: 'wages'),
+            onTap: () => openAddTransactionFlow(
+              context,
+              controller,
+              kind: 'wages',
+            ),
           ),
         ),
       ],
@@ -503,6 +518,7 @@ class _QuickAction extends StatelessWidget {
   final VoidCallback onTap;
 
   const _QuickAction({
+    super.key,
     required this.icon,
     required this.label,
     required this.tint,

@@ -56,9 +56,30 @@ if [ ! -f "$SQLITE_WEB" ]; then
       https://github.com/simolus3/sqlite3.dart/releases/download/sqlite3-3.9.4/sqlite3.wasm"
 fi
 
+# --- version (from pubspec.yaml) -------------------------------------------
+
+PUBSPEC_VERSION="$(sed -n 's/^version:[[:space:]]*\([^[:space:]#]*\).*/\1/p' pubspec.yaml | head -n 1)"
+[ -n "$PUBSPEC_VERSION" ] || fail "Could not read 'version:' from pubspec.yaml"
+APP_VERSION="${PUBSPEC_VERSION%%+*}"
+APP_BUILD="${PUBSPEC_VERSION#*+}"
+if [ "$APP_BUILD" = "$PUBSPEC_VERSION" ]; then
+  APP_BUILD=0
+fi
+case "$APP_VERSION" in
+  ''|*[!0-9.]*) fail "Invalid app version '$APP_VERSION' in pubspec.yaml" ;;
+esac
+case "$APP_BUILD" in
+  ''|*[!0-9]*) fail "Invalid build number '$APP_BUILD' in pubspec.yaml" ;;
+esac
+say "Version $APP_VERSION+$APP_BUILD (from pubspec.yaml)"
+
 # --- build ------------------------------------------------------------------
 
-DEFINES=(--dart-define=BAS_MATE_WEB=true)
+DEFINES=(
+  --dart-define=BAS_MATE_WEB=true
+  --dart-define=APP_VERSION="$APP_VERSION"
+  --dart-define=APP_BUILD="$APP_BUILD"
+)
 if [ -n "${GOOGLE_OAUTH_CLIENT_ID:-}" ]; then
   DEFINES+=(--dart-define=GOOGLE_OAUTH_CLIENT_ID="$GOOGLE_OAUTH_CLIENT_ID")
 fi
@@ -73,6 +94,17 @@ say "  $FLUTTER build web ${BUILD_ARGS[*]}"
 say ""
 
 "$FLUTTER" build web "${BUILD_ARGS[@]}"
+
+# Publish the deployed version next to index.html so a running web/PWA copy can
+# ask the same origin whether a newer build is available. Relative URL, so a
+# sub-path base href works unchanged.
+cat > "$OUT_DIR/version.json" <<EOF
+{
+  "version": "$APP_VERSION",
+  "build": $APP_BUILD
+}
+EOF
+say "  wrote  version.json ($APP_VERSION+$APP_BUILD)"
 
 # --- verify -----------------------------------------------------------------
 
@@ -96,6 +128,7 @@ check_file "flutter_bootstrap.js"
 check_file "main.dart.js"
 check_file "manifest.json"
 check_file "sw.js"
+check_file "version.json"
 
 if [ -d "$OUT_DIR/tesseract" ] && [ -f "$OUT_DIR/tesseract/tesseract.min.js" ]; then
   say "  ok    tesseract/"

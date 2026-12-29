@@ -9,6 +9,7 @@ import 'home/bas_screen.dart';
 import 'records/records_screen.dart';
 import 'reports/reports_screen.dart';
 import 'settings/settings_screen.dart';
+import 'tutorial/tutorial_overlay.dart';
 
 class AppShell extends StatefulWidget {
   final AppController controller;
@@ -21,6 +22,68 @@ class AppShell extends StatefulWidget {
 
 class _AppShellState extends State<AppShell> {
   int _index = 0;
+
+  final List<GlobalKey> _tabKeys = List.generate(
+    5,
+    (i) => GlobalKey(debugLabel: 'nav-tab-$i'),
+  );
+  bool _tutorialVisible = false;
+  int _tutorialStep = 0;
+
+  List<TutorialStep> get _tutorialSteps => [
+    const TutorialStep(
+      title: 'Welcome to OpenAusBAS',
+      body:
+          'This quick tour shows where everything lives. You can skip it at '
+          'any time and replay it later from Settings → Tutorial.',
+    ),
+    TutorialStep(
+      title: 'BAS',
+      body:
+          'Your BAS home shows GST, PAYG and the amount payable or '
+          'refundable. Tap Income, Expense or Wage to add a row.',
+      tabIndex: 0,
+      targetKey: _tabKeys[0],
+    ),
+    TutorialStep(
+      title: 'Records',
+      body:
+          'Every income, expense and wage row lives here. Search or edit '
+          'them, or use the + button to scan a receipt or add a row.',
+      tabIndex: 1,
+      targetKey: _tabKeys[1],
+    ),
+    TutorialStep(
+      title: 'Reports',
+      body:
+          'Profit & loss, GST summaries and yearly figures are worked out '
+          'from your records.',
+      tabIndex: 2,
+      targetKey: _tabKeys[2],
+    ),
+    TutorialStep(
+      title: 'Calculator',
+      body:
+          'Check GST or BAS figures without changing your books — handy '
+          'for a quick what-if.',
+      tabIndex: 3,
+      targetKey: _tabKeys[3],
+    ),
+    TutorialStep(
+      title: 'Settings',
+      body:
+          'Choose a theme, back up or sync, check ATO rates, and replay '
+          'this tour whenever you like.',
+      tabIndex: 4,
+      targetKey: _tabKeys[4],
+    ),
+    const TutorialStep(
+      title: 'All set',
+      body:
+          'Your books stay on this device unless you connect optional '
+          'cloud backup. Tap Done to get started.',
+    ),
+  ];
 
   @override
   void initState() {
@@ -38,17 +101,69 @@ class _AppShellState extends State<AppShell> {
         _index = 1;
         openEditor = true;
     }
-    if (openEditor) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (openEditor) {
         showTxnEditor(context, widget.controller, kind: 'expenses');
-      });
-    }
+      }
+      if (!widget.controller.tutorialSeen) {
+        _startTutorial();
+      }
+    });
   }
 
   void _select(int value) {
     widget.controller.playSound(AppSound.tap);
     setState(() => _index = value);
+  }
+
+  void _startTutorial() {
+    setState(() {
+      _tutorialStep = 0;
+      _tutorialVisible = true;
+    });
+  }
+
+  void _goToTutorialStep(int step) {
+    final steps = _tutorialSteps;
+    final next = step.clamp(0, steps.length - 1);
+    final tab = steps[next].tabIndex;
+    setState(() {
+      _tutorialStep = next;
+      if (tab != null) _index = tab;
+    });
+  }
+
+  void _nextTutorial() {
+    final steps = _tutorialSteps;
+    if (_tutorialStep >= steps.length - 1) {
+      _finishTutorial();
+      return;
+    }
+    widget.controller.playSound(AppSound.tap);
+    _goToTutorialStep(_tutorialStep + 1);
+  }
+
+  void _backTutorial() {
+    if (_tutorialStep <= 0) return;
+    widget.controller.playSound(AppSound.tap);
+    _goToTutorialStep(_tutorialStep - 1);
+  }
+
+  void _finishTutorial() {
+    setState(() => _tutorialVisible = false);
+    widget.controller.playSound(AppSound.success);
+    widget.controller.markTutorialSeen();
+  }
+
+  Rect? _rectFor(GlobalKey? key) {
+    final context = key?.currentContext;
+    if (context == null) return null;
+    final box = context.findRenderObject();
+    if (box is RenderBox && box.attached && box.hasSize) {
+      return box.localToGlobal(Offset.zero) & box.size;
+    }
+    return null;
   }
 
   List<NavigationDestination> _destinations(
@@ -57,26 +172,31 @@ class _AppShellState extends State<AppShell> {
   ) {
     return [
       NavigationDestination(
+        key: _tabKeys[0],
         icon: const Icon(Icons.receipt_long_outlined),
         selectedIcon: const Icon(Icons.receipt_long),
         label: 'BAS',
       ),
       NavigationDestination(
+        key: _tabKeys[1],
         icon: const Icon(Icons.list_alt_outlined),
         selectedIcon: const Icon(Icons.list_alt),
         label: 'Records',
       ),
       NavigationDestination(
+        key: _tabKeys[2],
         icon: const Icon(Icons.insights_outlined),
         selectedIcon: const Icon(Icons.insights),
         label: 'Reports',
       ),
       NavigationDestination(
+        key: _tabKeys[3],
         icon: const Icon(Icons.calculate_outlined),
         selectedIcon: const Icon(Icons.calculate),
         label: 'Calc',
       ),
       NavigationDestination(
+        key: _tabKeys[4],
         icon: Badge(
           isLabelVisible: warnCount > 0,
           smallSize: 7,
@@ -187,29 +307,51 @@ class _AppShellState extends State<AppShell> {
   Widget build(BuildContext context) {
     final warnCount = widget.controller.warnings.length;
     final layout = widget.controller.layout;
-    return Scaffold(
-      body: IndexedStack(
-        index: _index,
-        children: [
-          BasScreen(
-            controller: widget.controller,
-            onOpenRecords: () => _select(1),
+    final steps = _tutorialSteps;
+    final step = steps[_tutorialStep.clamp(0, steps.length - 1)];
+    return Stack(
+      children: [
+        Scaffold(
+          body: IndexedStack(
+            index: _index,
+            children: [
+              BasScreen(
+                controller: widget.controller,
+                onOpenRecords: () => _select(1),
+              ),
+              RecordsScreen(controller: widget.controller),
+              ReportsScreen(controller: widget.controller),
+              CalculatorScreen(controller: widget.controller),
+              SettingsScreen(
+                controller: widget.controller,
+                onReplayTutorial: _startTutorial,
+              ),
+            ],
           ),
-          RecordsScreen(controller: widget.controller),
-          ReportsScreen(controller: widget.controller),
-          CalculatorScreen(controller: widget.controller),
-          SettingsScreen(controller: widget.controller),
-        ],
-      ),
-      bottomNavigationBar: switch (layout) {
-        AppLayout.classic => _classicNav(context, warnCount),
-        AppLayout.emerald => _emeraldNav(context, warnCount),
-        AppLayout.compact => _compactNav(context, warnCount),
-        AppLayout.ocean => _classicNav(context, warnCount),
-        AppLayout.sunset => _emeraldNav(context, warnCount),
-        AppLayout.violet => _classicNav(context, warnCount),
-        AppLayout.contrast => _classicNav(context, warnCount),
-      },
+          bottomNavigationBar: switch (layout) {
+            AppLayout.classic => _classicNav(context, warnCount),
+            AppLayout.emerald => _emeraldNav(context, warnCount),
+            AppLayout.compact => _compactNav(context, warnCount),
+            AppLayout.ocean => _classicNav(context, warnCount),
+            AppLayout.sunset => _emeraldNav(context, warnCount),
+            AppLayout.violet => _classicNav(context, warnCount),
+            AppLayout.contrast => _classicNav(context, warnCount),
+          },
+        ),
+        if (_tutorialVisible)
+          Positioned.fill(
+            child: TutorialOverlay(
+              key: const Key('tutorial-overlay'),
+              step: step,
+              stepNumber: _tutorialStep + 1,
+              totalSteps: steps.length,
+              targetRect: _rectFor(step.targetKey),
+              onNext: _nextTutorial,
+              onBack: _backTutorial,
+              onSkip: _finishTutorial,
+            ),
+          ),
+      ],
     );
   }
 }

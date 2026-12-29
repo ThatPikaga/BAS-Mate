@@ -69,6 +69,7 @@ printf '// fake app\n' >"$FAKE/main.dart.js"
 printf '<!doctype html><meta charset=utf-8><title>OpenAusBAS fake</title>\n' >"$FAKE/index.html"
 printf '{"name":"OpenAusBAS"}\n' >"$FAKE/manifest.json"
 printf '// fake service worker\n' >"$FAKE/sw.js"
+printf '{"version":"0.4.0","build":4}\n' >"$FAKE/version.json"
 printf 'fake wasm' >"$FAKE/sqlite3.wasm"
 printf 'fake ocr\n' >"$FAKE/tesseract/tesseract.min.js"
 printf '{}' >"$FAKE/assets/rules.json"
@@ -231,6 +232,11 @@ if headers_of /sw.js | grep -qi '^Cache-Control: no-store'; then
   pass "sw.js is served Cache-Control: no-store"
 else
   fail "sw.js must be no-store"
+fi
+if headers_of /version.json | grep -qi '^Cache-Control: no-store'; then
+  pass "version.json is served Cache-Control: no-store"
+else
+  fail "version.json must be no-store"
 fi
 if headers_of /sqlite3.wasm | grep -qi '^Content-type: application/wasm'; then
   pass "sqlite3.wasm is served as application/wasm"

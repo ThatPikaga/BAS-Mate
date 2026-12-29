@@ -97,6 +97,7 @@ class AppConfig {
   String? worksheetBasName;
   int lastQuarter; // 0 = annual
   bool onboardingComplete;
+  bool tutorialSeen;
   bool soundEffects;
   String
   layout; // classic | emerald | compact | ocean | sunset | violet | contrast
@@ -114,6 +115,7 @@ class AppConfig {
     this.worksheetBasName,
     this.lastQuarter = 0,
     this.onboardingComplete = false,
+    this.tutorialSeen = false,
     this.soundEffects = true,
     this.layout = 'classic',
     this.uiStyle = 'rounded',
@@ -137,6 +139,7 @@ class AppConfig {
         worksheetBasName: data['worksheetBasName'] as String?,
         lastQuarter: (data['lastQuarter'] as num?)?.toInt() ?? 0,
         onboardingComplete: data['onboardingComplete'] as bool? ?? false,
+        tutorialSeen: data['tutorialSeen'] as bool? ?? false,
         soundEffects: data['soundEffects'] as bool? ?? true,
         layout: appLayoutFromKey(data['layout'] as String?).key,
         uiStyle: uiStyleFromKey(data['uiStyle'] as String?).key,
@@ -162,6 +165,7 @@ class AppConfig {
           'worksheetBasName': worksheetBasName,
           'lastQuarter': lastQuarter,
           'onboardingComplete': onboardingComplete,
+          'tutorialSeen': tutorialSeen,
           'soundEffects': soundEffects,
           'layout': layout,
           'uiStyle': uiStyle,

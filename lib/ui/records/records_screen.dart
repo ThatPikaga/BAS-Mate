@@ -8,6 +8,7 @@ import '../exporters.dart';
 import '../receipts/scan_receipt.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
+import 'add_transaction_flow.dart';
 import 'transaction_editor.dart';
 
 class RecordsScreen extends StatefulWidget {
@@ -202,57 +203,10 @@ class _RecordsScreenState extends State<RecordsScreen> {
   }
 
   /// One "add" button with the quickest route first: scan a receipt, or type
-  /// it in. Income and wage tabs go straight to the editor.
-  Future<void> _openAddMenu(BuildContext context) async {
-    if (_kind != 'expenses') {
-      await showTxnEditor(context, widget.controller, kind: _kind);
-      return;
-    }
-    final action = await showModalBottomSheet<String>(
-      context: context,
-      showDragHandle: true,
-      builder: (ctx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
-              child: Row(
-                children: [
-                  Text(
-                    'Add an expense',
-                    style: Theme.of(ctx).textTheme.titleMedium!.copyWith(
-                          fontWeight: FontWeight.w800,
-                        ),
-                  ),
-                ],
-              ),
-            ),
-            ListTile(
-              leading: const Icon(Icons.document_scanner_outlined),
-              title: const Text('Scan a receipt'),
-              subtitle: const Text(
-                  'Reads the photo, fills in the total, GST and category'),
-              onTap: () => Navigator.of(ctx).pop('scan'),
-            ),
-            ListTile(
-              leading: const Icon(Icons.keyboard_outlined),
-              title: const Text('Type it in'),
-              subtitle: const Text('The usual form, with every field'),
-              onTap: () => Navigator.of(ctx).pop('manual'),
-            ),
-            const SizedBox(height: 8),
-          ],
-        ),
-      ),
-    );
-    if (!context.mounted) return;
-    if (action == 'scan') {
-      await startReceiptScan(context, widget.controller);
-    } else if (action == 'manual') {
-      await showTxnEditor(context, widget.controller, kind: 'expenses');
-    }
-  }
+  /// it in. Income and wage tabs go straight to the editor. Shared with the
+  /// BAS home tab quick actions.
+  Future<void> _openAddMenu(BuildContext context) =>
+      openAddTransactionFlow(context, widget.controller, kind: _kind);
 
   /// Long-press menu for a row: look at the receipt or attach one.
   Future<void> _openRowMenu(

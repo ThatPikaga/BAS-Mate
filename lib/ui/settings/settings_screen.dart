@@ -17,8 +17,13 @@ import 'worksheet_sheets.dart';
 
 class SettingsScreen extends StatefulWidget {
   final AppController controller;
+  final VoidCallback? onReplayTutorial;
 
-  const SettingsScreen({super.key, required this.controller});
+  const SettingsScreen({
+    super.key,
+    required this.controller,
+    this.onReplayTutorial,
+  });
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
@@ -262,10 +267,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
               _settingsCard(
                 context,
                 children: [
+                  KeyedSubtree(
+                    key: const Key('tutorial-tile'),
+                    child: _tile(
+                      context,
+                      icon: Icons.school_outlined,
+                      title: 'Tutorial',
+                      subtitle: 'Replay the guided tour of the app',
+                      onTap: widget.onReplayTutorial ?? () {},
+                    ),
+                  ),
                   _tile(
                     context,
                     icon: Icons.offline_bolt_outlined,
-                    title: 'OpenAusBAS 0.3.0',
+                    title: 'OpenAusBAS 0.4.0',
                     subtitle: 'No network code runs unless you check rates or use cloud backup',
                   ),
                   _tile(

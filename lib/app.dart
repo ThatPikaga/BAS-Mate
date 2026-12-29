@@ -4,6 +4,7 @@ import 'data/app_controller.dart';
 import 'ui/setup/onboarding.dart';
 import 'ui/shell.dart';
 import 'ui/theme/app_theme.dart';
+import 'ui/widgets/app_update_watcher.dart';
 
 class BasMateApp extends StatelessWidget {
   final AppController controller;
@@ -29,9 +30,11 @@ class BasMateApp extends StatelessWidget {
             style: controller.uiStyle,
           ),
           themeMode: controller.themeMode,
-          home: controller.hasWorksheet
-              ? AppShell(controller: controller)
-              : OnboardingScreen(controller: controller),
+          home: AppUpdateWatcher(
+            child: controller.hasWorksheet
+                ? AppShell(controller: controller)
+                : OnboardingScreen(controller: controller),
+          ),
         );
       },
     );

@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.4.0
+
+### Added
+
+- **First-launch guided tour**: after onboarding, a step-by-step coach-mark
+  tour highlights the BAS, Records, Reports, Calculator and Settings tabs.
+  It has Back, Skip and Done controls, remembers that it has been seen, and
+  can be replayed any time from **Settings → Tutorial**.
+- **Web/PWA update prompt**: the hosted web app checks `version.json` on the
+  same origin on launch, resume and periodically. When a newer build is
+  deployed it shows **New version available** with Later / Update; updating
+  activates the new service worker, clears stale caches and reloads into the
+  new version.
+- BAS home quick actions now use the same add flows as the Records tab,
+  including the scan-receipt / type-it-in choice for expenses.
+
+### Changed
+
+- Web builds now bake the version and build number from `pubspec.yaml` via
+  `--dart-define` and publish `version.json` alongside `index.html`.
+
 ## 0.3.0
 
 ### Added

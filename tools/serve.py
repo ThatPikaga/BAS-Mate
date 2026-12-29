@@ -352,7 +352,7 @@ def ensure_certificates(cert_dir: Path, announce=note) -> dict[str, Path]:
 # ---------------------------------------------------------------------------
 
 # Always revalidate: the shell points at the current build.
-NO_STORE_FILES = {"sw.js", "index.html", "manifest.json", "flutter_bootstrap.js"}
+NO_STORE_FILES = {"sw.js", "index.html", "manifest.json", "flutter_bootstrap.js", "version.json"}
 REVALIDATE_FILES = {"flutter.js", "flutter_service_worker.js"}
 
 # Flutter's optional content hash: "main.dart.<8 hex>.js" / "AssetManifest.<8 hex>.json"
