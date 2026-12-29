@@ -4,12 +4,13 @@ import '../../core/bas.dart' as bas;
 import '../../core/money.dart';
 import '../../core/reports.dart' as reports;
 import '../../data/app_controller.dart';
+import '../../services/sound_service.dart';
 import '../categories/categories_sheet.dart';
 import '../exporters.dart';
-import '../receipts/scan_receipt.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
 import 'add_transaction_flow.dart';
+import 'batch_edit_sheet.dart';
 import 'transaction_editor.dart';
 
 class RecordsScreen extends StatefulWidget {
@@ -24,8 +25,15 @@ class RecordsScreen extends StatefulWidget {
 class _RecordsScreenState extends State<RecordsScreen> {
   String _kind = 'income';
   int _quarter = 0;
+  String _category = '';
   String _search = '';
+  bool _filterMode = false;
+  reports.RecordSort _sort = reports.RecordSort.date;
+  bool _descending = true;
+  final Set<int> _selected = {};
   final _searchController = TextEditingController();
+
+  AppController get controller => widget.controller;
 
   @override
   void dispose() {
@@ -34,44 +42,64 @@ class _RecordsScreenState extends State<RecordsScreen> {
   }
 
   List<Map<String, Object?>> get _rows => switch (_kind) {
-        'income' => widget.controller.income,
-        'expenses' => widget.controller.expenses,
-        _ => widget.controller.wages,
-      };
+    'income' => controller.income,
+    'expenses' => controller.expenses,
+    _ => controller.wages,
+  };
 
-  List<Map<String, Object?>> get _filtered {
-    final ws = widget.controller.worksheet;
+  String get _kindLabel => switch (_kind) {
+    'income' => 'Income',
+    'expenses' => 'Expenses',
+    _ => 'Wages',
+  };
+
+  /// The money columns, first one is the row's main amount. Footer totals use
+  /// the same columns, so each total matches what a row shows.
+  List<(String, String)> get _moneyColumns => switch (_kind) {
+    'income' => const [('Income', 'amount'), ('GST', 'gst')],
+    'expenses' => const [
+      ('Business cost', 'business_amount'),
+      ('GST paid', 'gst'),
+    ],
+    _ => const [
+      ('Total wages', 'wage'),
+      ('PAYG', 'withheld'),
+      ('Super', 'superannuation'),
+    ],
+  };
+
+  /// Rows on screen: period, category and (in filter mode) search applied.
+  List<Map<String, Object?>> get _visible {
+    final ws = controller.worksheet;
     if (ws == null) return const [];
     return reports.filterRecordRows(
       kind: _kind,
       rows: _rows,
       fyEnd: ws.taxYear,
       quarter: _quarter,
-      search: _search,
+      category: _category,
+      search: _filterMode ? _search : '',
+      sort: _sort,
+      descending: _descending,
     );
   }
 
-  String get _amountKey => _kind == 'wages' ? 'wage' : 'amount';
+  /// A category or filter-mode search narrows the list, so the footer reads
+  /// FILTERED. A period alone is still the full total for that period.
+  bool get _narrowed =>
+      _category.isNotEmpty || (_filterMode && _search.trim().isNotEmpty);
 
-  String _titleFor(Map<String, Object?> row) => switch (_kind) {
-        'income' => (row['income_category'] ?? '').toString(),
-        'expenses' => (row['expense_category'] ?? '').toString(),
-        _ => (row['employee'] ?? '').toString(),
-      };
-
-  String get _kindLabel => switch (_kind) {
-        'income' => 'Income',
-        'expenses' => 'Expenses',
-        _ => 'Wages',
-      };
+  bool _matchesSearch(Map<String, Object?> row) =>
+      _search.trim().isNotEmpty &&
+      reports.recordMatchesSearch(_kind, row, _search);
 
   int _count(String kind) {
-    final ws = widget.controller.worksheet;
+    final ws = controller.worksheet;
     if (ws == null) return 0;
     final rows = switch (kind) {
-      'income' => widget.controller.income,
-      'expenses' => widget.controller.expenses,
-      _ => widget.controller.wages,
+      'income' => controller.income,
+      'expenses' => controller.expenses,
+      _ => controller.wages,
     };
     return rows.where((row) {
       final q = bas.quarterOf(row['entry_date'], ws.taxYear);
@@ -79,15 +107,50 @@ class _RecordsScreenState extends State<RecordsScreen> {
     }).length;
   }
 
-  double get _total => _filtered.fold(
-      0.0, (sum, row) => sum + asDouble(row[_amountKey]));
+  /// Applies a filter change and drops any selected rows that are no longer
+  /// on screen.
+  void _change(void Function() change) {
+    setState(() {
+      change();
+      final visible = {for (final row in _visible) asInt(row['id'])};
+      _selected.removeWhere((id) => !visible.contains(id));
+    });
+  }
+
+  void _selectKind(String kind) => setState(() {
+    _kind = kind;
+    _category = '';
+    _search = '';
+    _filterMode = false;
+    _searchController.clear();
+    _selected.clear();
+  });
+
+  void _sortBy(reports.RecordSort sort) => _change(() {
+    if (sort == _sort) {
+      _descending = !_descending;
+    } else {
+      _sort = sort;
+      _descending = sort != reports.RecordSort.category;
+    }
+  });
+
+  String _sortLabel(reports.RecordSort sort) => switch (sort) {
+    reports.RecordSort.date => 'Date',
+    reports.RecordSort.category => _kind == 'wages' ? 'Employee' : 'Category',
+    reports.RecordSort.amount => 'Amount',
+  };
+
+  void _toggleSelected(int id) => _change(() {
+    if (!_selected.add(id)) _selected.remove(id);
+  });
 
   @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(
-      animation: widget.controller,
+      animation: controller,
       builder: (context, _) {
-        final ws = widget.controller.worksheet;
+        final ws = controller.worksheet;
         if (ws == null) {
           return const Scaffold(
             body: EmptyState(
@@ -97,101 +160,85 @@ class _RecordsScreenState extends State<RecordsScreen> {
             ),
           );
         }
+        final rows = _visible;
+        final selectedIds = [
+          for (final row in rows)
+            if (_selected.contains(asInt(row['id']))) asInt(row['id']),
+        ];
+        final selecting = selectedIds.isNotEmpty;
         return Scaffold(
           backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-          appBar: AppBar(
-            title: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('Records'),
-                Text(
-                  '$_kindLabel · FY ${ws.fy}',
-                  style: context.text.bodySmall!.copyWith(fontSize: 11.5),
+          appBar: selecting
+              ? _selectionAppBar(context, selectedIds.length)
+              : _appBar(context, ws.fy),
+          floatingActionButton: selecting
+              ? null
+              : FloatingActionButton(
+                  tooltip: 'Add $_kindLabel',
+                  onPressed: () => _openAddMenu(context),
+                  child: const Icon(Icons.add, size: 26),
                 ),
-              ],
-            ),
-            actions: [
-              IconButton(
-                tooltip: 'Categories',
-                icon: const Icon(Icons.sell_outlined),
-                onPressed: () =>
-                    showCategoriesSheet(context, widget.controller),
-              ),
-              PopupMenuButton<String>(
-                icon: const Icon(Icons.more_horiz),
-                onSelected: (value) async {
-                  try {
-                    if (value == 'pdf') {
-                      await shareRecordsPdf(
-                        widget.controller,
-                        _kind,
-                        rows: _filtered,
-                        quarter: _quarter == 0 ? null : _quarter,
-                        search: _search,
-                      );
-                    } else if (value == 'csv') {
-                      await shareRecordsCsv(widget.controller, _kind);
-                    }
-                  } catch (error) {
-                    if (context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text(error.toString())),
-                      );
-                    }
-                  }
-                },
-                itemBuilder: (context) => const [
-                  PopupMenuItem(
-                    value: 'pdf',
-                    child: Text('Export this list as PDF'),
-                  ),
-                  PopupMenuItem(
-                    value: 'csv',
-                    child: Text('Export this list as CSV'),
-                  ),
-                ],
-              ),
-            ],
-          ),
-          floatingActionButton: FloatingActionButton(
-            tooltip: 'Add $_kindLabel',
-            onPressed: () => _openAddMenu(context),
-            child: const Icon(Icons.add, size: 26),
-          ),
           body: Column(
             children: [
               _kindSelector(context),
-              _filterBar(context, ws),
-              _summaryBar(context, ws),
+              _periodRow(),
+              _toolbar(context),
+              _searchRow(context),
               Expanded(
-                child: _filtered.isEmpty
-                    ? EmptyState(
-                        icon: _search.isNotEmpty
-                            ? Icons.search_off
-                            : Icons.list_alt_outlined,
-                        title: _search.isNotEmpty
-                            ? 'Nothing matches'
-                            : 'No $_kindLabel yet',
-                        message: _search.isNotEmpty
-                            ? 'Try another category, note or amount.'
-                            : 'Add your first row and the BAS works itself out.',
-                        action: FilledButton.icon(
-                          onPressed: () => showTxnEditor(
-                            context,
-                            widget.controller,
-                            kind: _kind,
-                          ),
-                          icon: const Icon(Icons.add, size: 19),
-                          label: Text('Add $_kindLabel'),
-                        ),
-                      )
-                    : _groupedList(context, ws),
+                child: rows.isEmpty
+                    ? _emptyState()
+                    : _groupedList(context, rows, selecting),
               ),
-              const SizedBox(height: 76),
             ],
           ),
+          bottomNavigationBar: selecting
+              ? _selectionBar(context, selectedIds)
+              : _footer(context, rows),
         );
       },
+    );
+  }
+
+  PreferredSizeWidget _appBar(BuildContext context, String fy) {
+    return AppBar(
+      title: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('Records'),
+          Text(
+            '$_kindLabel · FY $fy',
+            style: context.text.bodySmall!.copyWith(fontSize: 11.5),
+          ),
+        ],
+      ),
+      actions: [
+        IconButton(
+          tooltip: 'Categories',
+          icon: const Icon(Icons.sell_outlined),
+          onPressed: () => showCategoriesSheet(context, controller),
+        ),
+        PopupMenuButton<String>(
+          tooltip: 'Export the rows on screen',
+          icon: const Icon(Icons.ios_share_outlined),
+          onSelected: (format) => _export(context, format),
+          itemBuilder: (context) => const [
+            PopupMenuItem(value: 'pdf', child: Text('Export as PDF')),
+            PopupMenuItem(value: 'csv', child: Text('Export as CSV')),
+            PopupMenuItem(value: 'tsv', child: Text('Export as TSV')),
+          ],
+        ),
+      ],
+    );
+  }
+
+  PreferredSizeWidget _selectionAppBar(BuildContext context, int count) {
+    return AppBar(
+      leading: IconButton(
+        tooltip: 'Cancel selection',
+        icon: const Icon(Icons.close),
+        onPressed: () => setState(() => _selected.clear()),
+      ),
+      title: Text('$count selected'),
     );
   }
 
@@ -199,52 +246,70 @@ class _RecordsScreenState extends State<RecordsScreen> {
   /// it in. Income and wage tabs go straight to the editor. Shared with the
   /// BAS home tab quick actions.
   Future<void> _openAddMenu(BuildContext context) =>
-      openAddTransactionFlow(context, widget.controller, kind: _kind);
+      openAddTransactionFlow(context, controller, kind: _kind);
 
-  /// Long-press menu for a row: look at the receipt or attach one.
-  Future<void> _openRowMenu(
-    BuildContext context,
-    Map<String, Object?> row,
-  ) async {
-    final id = asInt(row['id']);
-    final has = widget.controller.hasAttachment(id);
-    final action = await showModalBottomSheet<String>(
-      context: context,
-      showDragHandle: true,
-      builder: (ctx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (has)
-              ListTile(
-                leading: const Icon(Icons.receipt_long_outlined),
-                title: const Text('View the receipt photo'),
-                onTap: () => Navigator.of(ctx).pop('view'),
-              ),
-            ListTile(
-              leading: const Icon(Icons.add_a_photo_outlined),
-              title: Text(has ? 'Replace the receipt photo' : 'Attach a receipt photo'),
-              onTap: () => Navigator.of(ctx).pop('attach'),
-            ),
-            ListTile(
-              leading: const Icon(Icons.edit_outlined),
-              title: const Text('Edit this row'),
-              onTap: () => Navigator.of(ctx).pop('edit'),
-            ),
-            const SizedBox(height: 8),
-          ],
-        ),
-      ),
-    );
-    if (!context.mounted || action == null) return;
-    switch (action) {
-      case 'view':
-        await showReceiptPhoto(context, widget.controller, id, row);
-      case 'attach':
-        await attachReceiptToExpense(context, widget.controller, row);
-      case 'edit':
-        await showTxnEditor(context, widget.controller, kind: _kind, row: row);
+  Future<void> _export(BuildContext context, String format) async {
+    final rows = _visible;
+    final quarter = _quarter == 0 ? null : _quarter;
+    try {
+      if (format == 'pdf') {
+        await shareRecordsPdf(
+          controller,
+          _kind,
+          rows: rows,
+          quarter: quarter,
+          search: _filterMode ? _search : '',
+        );
+      } else {
+        await shareRecordsTable(
+          controller,
+          _kind,
+          rows: rows,
+          quarter: quarter,
+          tsv: format == 'tsv',
+        );
+      }
+    } catch (error) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(error.toString())));
+      }
     }
+  }
+
+  Future<void> _deleteSelected(BuildContext context, List<int> ids) async {
+    final count = ids.length;
+    final ok = await showConfirmDialog(
+      context,
+      title: 'Delete $count ${count == 1 ? 'row' : 'rows'}?',
+      message:
+          'The rows are removed from this worksheet. A timestamped '
+          'backup of the file is made first.',
+    );
+    if (!ok || !context.mounted) return;
+    try {
+      controller.deleteTransactions(_kind, ids);
+      controller.playSound(AppSound.delete);
+      setState(() => _selected.clear());
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('$count deleted · backup kept')));
+    } catch (error) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(error.toString())));
+      }
+    }
+  }
+
+  Future<void> _editSelected(BuildContext context, List<int> ids) async {
+    final applied = await showBatchEditSheet(
+      context,
+      controller,
+      kind: _kind,
+      rowIds: ids,
+    );
+    if (applied == true && mounted) setState(() => _selected.clear());
   }
 
   Widget _kindSelector(BuildContext context) {
@@ -263,11 +328,7 @@ class _RecordsScreenState extends State<RecordsScreen> {
                   borderRadius: BorderRadius.circular(12),
                   child: InkWell(
                     borderRadius: BorderRadius.circular(12),
-                    onTap: () => setState(() {
-                      _kind = kind;
-                      _searchController.clear();
-                      _search = '';
-                    }),
+                    onTap: () => _selectKind(kind),
                     child: Container(
                       padding: const EdgeInsets.symmetric(vertical: 9),
                       decoration: BoxDecoration(
@@ -297,11 +358,14 @@ class _RecordsScreenState extends State<RecordsScreen> {
                           const SizedBox(width: 5),
                           Container(
                             padding: const EdgeInsets.symmetric(
-                                horizontal: 5, vertical: 1),
+                              horizontal: 5,
+                              vertical: 1,
+                            ),
                             decoration: BoxDecoration(
                               color: kind == _kind
-                                  ? context.scheme.onPrimary
-                                      .withValues(alpha: 0.18)
+                                  ? context.scheme.onPrimary.withValues(
+                                      alpha: 0.18,
+                                    )
                                   : context.tint.sunken,
                               borderRadius: BorderRadius.circular(6),
                             ),
@@ -328,154 +392,298 @@ class _RecordsScreenState extends State<RecordsScreen> {
     );
   }
 
-  Widget _filterBar(BuildContext context, dynamic ws) {
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 2),
-          child: TextField(
-            controller: _searchController,
-            onChanged: (value) => setState(() => _search = value),
-            textInputAction: TextInputAction.search,
-            decoration: InputDecoration(
-              hintText: 'Search ${_kindLabel.toLowerCase()}',
-              prefixIcon: const Icon(Icons.search, size: 20),
-              suffixIcon: _search.isEmpty
-                  ? null
-                  : IconButton(
-                      icon: const Icon(Icons.close, size: 18),
-                      onPressed: () {
-                        _searchController.clear();
-                        setState(() => _search = '');
-                      },
-                    ),
-              isDense: true,
-              contentPadding:
-                  const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-            ),
-          ),
-        ),
-        SizedBox(
-          height: 44,
-          child: ListView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-            children: [
-              _filterChip(context, 0, 'All year'),
-              for (final q in [1, 2, 3, 4])
-                _filterChip(
-                  context,
-                  q,
-                  '${bas.quarterShort[q]} ${bas.quarterMonths[q]}',
-                ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _filterChip(BuildContext context, int value, String label) {
-    final selected = _quarter == value;
+  Widget _periodRow() {
     return Padding(
-      padding: const EdgeInsets.only(right: 7),
-      child: Material(
-        color: selected
-            ? context.scheme.primary.withValues(alpha: context.isDark ? 0.3 : 0.14)
-            : Colors.transparent,
-        borderRadius: BorderRadius.circular(10),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(10),
-          onTap: () => setState(() => _quarter = value),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(
-                color: selected
-                    ? context.scheme.primary
-                    : context.scheme.outlineVariant,
-              ),
-            ),
-            child: Text(
-              label,
-              style: context.text.labelSmall!.copyWith(
-                fontSize: 10.5,
-                letterSpacing: 0.2,
-                fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-                color: selected
-                    ? context.scheme.primary
-                    : context.scheme.onSurfaceVariant,
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _summaryBar(BuildContext context, dynamic ws) {
-    final rows = _filtered;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 6, 20, 6),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
       child: Row(
         children: [
-          Text(
-            '${rows.length} ${rows.length == 1 ? 'entry' : 'entries'}',
-            style: context.text.bodySmall!.copyWith(fontSize: 11.5),
-          ),
-          const Spacer(),
-          Text(
-            money(_total),
-            style: moneyStyle(context, size: 13, weight: FontWeight.w800),
+          Expanded(
+            child: SegmentedButton<int>(
+              showSelectedIcon: false,
+              segments: const [
+                ButtonSegment(value: 0, label: Text('All')),
+                ButtonSegment(value: 1, label: Text('Q1')),
+                ButtonSegment(value: 2, label: Text('Q2')),
+                ButtonSegment(value: 3, label: Text('Q3')),
+                ButtonSegment(value: 4, label: Text('Q4')),
+              ],
+              selected: {_quarter},
+              onSelectionChanged: (selection) =>
+                  _change(() => _quarter = selection.first),
+            ),
           ),
         ],
       ),
     );
   }
 
-  Widget _groupedList(BuildContext context, dynamic ws) {
-    final groups = <String, List<Map<String, Object?>>>{};
-    for (final row in _filtered) {
-      final date = bas.parseLooseDate(row['entry_date']);
-      final key = date == null
-          ? 'unknown'
-          : '${date.year}-${date.month.toString().padLeft(2, '0')}';
-      groups.putIfAbsent(key, () => []).add(row);
-    }
-    final keys = groups.keys.toList()..sort((a, b) => b.compareTo(a));
-    return ListView.builder(
-      padding: const EdgeInsets.fromLTRB(16, 2, 16, 20),
-      itemCount: keys.length,
-      itemBuilder: (context, index) {
-        final key = keys[index];
-        final rows = groups[key]!;
-        final total = rows.fold(
-            0.0, (sum, row) => sum + asDouble(row[_amountKey]));
-        final date = key == 'unknown'
-            ? null
-            : DateTime.parse('$key-01');
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: EdgeInsets.fromLTRB(4, index == 0 ? 6 : 16, 4, 8),
-              child: Row(
+  Widget _toolbar(BuildContext context) {
+    final options = reports.recordTitles(_kind, _rows);
+    final value = options.contains(_category) ? _category : '';
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 4, 0),
+      child: Row(
+        children: [
+          Expanded(
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: _category.isEmpty
+                      ? context.scheme.outlineVariant
+                      : context.scheme.primary,
+                ),
+              ),
+              child: DropdownButtonHideUnderline(
+                child: DropdownButton<String>(
+                  isExpanded: true,
+                  value: value,
+                  items: [
+                    DropdownMenuItem(
+                      value: '',
+                      child: Text(
+                        _kind == 'wages' ? 'All employees' : 'All categories',
+                      ),
+                    ),
+                    for (final name in options)
+                      DropdownMenuItem(
+                        value: name,
+                        child: Text(name, overflow: TextOverflow.ellipsis),
+                      ),
+                  ],
+                  onChanged: (name) => _change(() => _category = name ?? ''),
+                ),
+              ),
+            ),
+          ),
+          PopupMenuButton<reports.RecordSort>(
+            tooltip: 'Sort',
+            icon: const Icon(Icons.sort),
+            onSelected: _sortBy,
+            itemBuilder: (context) => [
+              for (final sort in reports.RecordSort.values)
+                PopupMenuItem(
+                  value: sort,
+                  child: Row(
+                    children: [
+                      Expanded(child: Text(_sortLabel(sort))),
+                      if (sort == _sort)
+                        Icon(
+                          _descending
+                              ? Icons.arrow_downward
+                              : Icons.arrow_upward,
+                          size: 16,
+                        ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _searchRow(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 6, 8, 0),
+      child: Row(
+        children: [
+          Expanded(
+            child: TextField(
+              controller: _searchController,
+              onChanged: (value) => _change(() => _search = value),
+              textInputAction: TextInputAction.search,
+              decoration: InputDecoration(
+                hintText: 'Search ${_kindLabel.toLowerCase()}',
+                prefixIcon: const Icon(Icons.search, size: 20),
+                suffixIcon: _search.isEmpty
+                    ? null
+                    : IconButton(
+                        tooltip: 'Cancel search',
+                        icon: const Icon(Icons.close, size: 18),
+                        onPressed: () => _change(() {
+                          _searchController.clear();
+                          _search = '';
+                          _filterMode = false;
+                        }),
+                      ),
+                isDense: true,
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 12,
+                ),
+              ),
+            ),
+          ),
+          IconButton(
+            tooltip: _filterMode ? 'Showing matches only' : 'Show matches only',
+            isSelected: _filterMode,
+            onPressed: () => _change(() => _filterMode = !_filterMode),
+            icon: const Icon(Icons.filter_alt_outlined),
+            selectedIcon: const Icon(Icons.filter_alt),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _emptyState() {
+    final none = _rows.isEmpty;
+    return EmptyState(
+      icon: none ? Icons.list_alt_outlined : Icons.search_off,
+      title: none ? 'No $_kindLabel yet' : 'Nothing matches',
+      message: none
+          ? 'Tap + to add your first row and the BAS works itself out.'
+          : 'Try another period, category or search.',
+    );
+  }
+
+  /// Totals of the rows on screen, always visible above the bottom edge.
+  Widget _footer(BuildContext context, List<Map<String, Object?>> rows) {
+    return Material(
+      color: context.scheme.surface,
+      child: SafeArea(
+        top: false,
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(16, 9, 16, 9),
+          decoration: BoxDecoration(
+            border: Border(
+              top: BorderSide(color: context.scheme.outlineVariant),
+            ),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
                 children: [
                   Text(
-                    date == null
-                        ? 'No date'
-                        : monthYear(bas.isoDate(date)),
-                    style: context.text.titleMedium!.copyWith(fontSize: 13.5),
+                    _narrowed ? 'FILTERED' : 'TOTAL',
+                    style: context.text.labelSmall!.copyWith(
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.8,
+                      color: context.scheme.primary,
+                    ),
                   ),
                   const Spacer(),
                   Text(
-                    '${rows.length} · ${money(total)}',
-                    style: context.text.bodySmall!.copyWith(fontSize: 11),
+                    'ITEMS: ${rows.length}',
+                    style: context.text.labelSmall!.copyWith(
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.4,
+                    ),
                   ),
                 ],
               ),
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  for (final (label, key) in _moneyColumns)
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Text(
+                            label.toUpperCase(),
+                            style: context.text.labelSmall!.copyWith(
+                              fontSize: 9.5,
+                              letterSpacing: 0.4,
+                              color: context.scheme.onSurfaceVariant,
+                            ),
+                          ),
+                          Text(
+                            money(_sumOf(rows, key)),
+                            style: moneyStyle(
+                              context,
+                              size: 13,
+                              weight: FontWeight.w800,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  double _sumOf(List<Map<String, Object?>> rows, String key) =>
+      rows.fold(0.0, (sum, row) => sum + asDouble(row[key]));
+
+  /// Shown instead of the totals while rows are selected.
+  Widget _selectionBar(BuildContext context, List<int> ids) {
+    final count = ids.length;
+    return Material(
+      color: context.scheme.surface,
+      child: SafeArea(
+        top: false,
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+          decoration: BoxDecoration(
+            border: Border(
+              top: BorderSide(color: context.scheme.outlineVariant),
             ),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () => _deleteSelected(context, ids),
+                  icon: const Icon(Icons.delete_outline, size: 18),
+                  label: Text('Delete $count'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: context.scheme.error,
+                  ),
+                ),
+              ),
+              if (_kind != 'wages') ...[
+                const SizedBox(width: 10),
+                Expanded(
+                  child: FilledButton.icon(
+                    onPressed: () => _editSelected(context, ids),
+                    icon: const Icon(Icons.edit_outlined, size: 18),
+                    label: Text('Edit $count'),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _groupedList(
+    BuildContext context,
+    List<Map<String, Object?>> rows,
+    bool selecting,
+  ) {
+    final byDate = _sort == reports.RecordSort.date;
+    final groups = <String, List<Map<String, Object?>>>{};
+    for (final row in rows) {
+      final key = byDate ? _monthKey(row) : '';
+      groups.putIfAbsent(key, () => []).add(row);
+    }
+    final keys = groups.keys.toList();
+    return ListView.builder(
+      padding: const EdgeInsets.fromLTRB(16, 2, 16, 12),
+      itemCount: keys.length,
+      itemBuilder: (context, index) {
+        final key = keys[index];
+        final group = groups[key]!;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (byDate)
+              _monthHeader(context, key, group, index)
+            else
+              SizedBox(height: index == 0 ? 6 : 12),
             ClipRRect(
               borderRadius: BorderRadius.circular(18),
               child: SectionCard(
@@ -483,9 +691,9 @@ class _RecordsScreenState extends State<RecordsScreen> {
                 radius: 18,
                 child: Column(
                   children: [
-                    for (var i = 0; i < rows.length; i++) ...[
-                      _rowTile(context, rows[i]),
-                      if (i < rows.length - 1) const DividerLine(),
+                    for (var i = 0; i < group.length; i++) ...[
+                      _rowTile(context, group[i], selecting),
+                      if (i < group.length - 1) const DividerLine(),
                     ],
                   ],
                 ),
@@ -497,146 +705,153 @@ class _RecordsScreenState extends State<RecordsScreen> {
     );
   }
 
-  Widget _rowTile(BuildContext context, Map<String, Object?> row) {
-    final id = asInt(row['id']);
-    final title = _titleFor(row).isEmpty
-        ? (_kind == 'wages' ? '[no employee]' : '[no category]')
-        : _titleFor(row);
-    final amount = asDouble(row[_amountKey]);
-    final date = shortDate(row['entry_date'].toString());
-    final notes = (row['notes'] ?? '').toString().trim();
-    final gst = asDouble(row['gst']);
-    final withheld = asDouble(row['withheld']);
-    final superAmount = asDouble(row['superannuation']);
-    final use = asDouble(row['business_use'], 100);
-    final tint = switch (_kind) {
-      'income' => (context.tint.income, context.scheme.primary),
-      'expenses' => (context.tint.expense, const Color(0xFFB26A2E)),
-      _ => (context.tint.wages, const Color(0xFF9A7A16)),
-    };
-    final detail = switch (_kind) {
-      'income' => [
-          date,
-          (row['income_type'] ?? '').toString(),
-          if (notes.isNotEmpty) notes,
-        ].join('  ·  '),
-      'expenses' => [
-          date,
-          '${use.toStringAsFixed(0)}% business',
-          if (widget.controller.hasAttachment(id)) 'receipt attached',
-          if (notes.isNotEmpty) notes,
-        ].join('  ·  '),
-      _ => [
-          date,
-          if (withheld > 0) 'PAYG ${money(withheld)}',
-          if (superAmount > 0) 'Super ${money(superAmount)}',
-        ].join('  ·  '),
-    };
-    final subAmount = switch (_kind) {
-      'income' => gst > 0 ? 'GST ${money(gst)}' : 'No GST',
-      'expenses' =>
-        'GST credit ${money(gst * use / 100)}',
-      _ => withheld > 0 ? 'Withheld ${money(withheld)}' : 'No withholding',
-    };
-    return Dismissible(
-      key: ValueKey('$id-$_kind'),
-      direction: DismissDirection.endToStart,
-      confirmDismiss: (_) async {
-        final ok = await showConfirmDialog(
-          context,
-          title: 'Delete this row?',
-          message:
-              '$title · ${money(amount)}. A timestamped backup is made first.',
-        );
-        if (ok) {
-          widget.controller.deleteTransaction(_kind, id);
-          if (context.mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('Row deleted · backup kept')),
-            );
-          }
-        }
-        return false;
-      },
-      background: Container(
-        alignment: Alignment.centerRight,
-        padding: const EdgeInsets.only(right: 22),
-        color: context.scheme.error,
-        child: Icon(Icons.delete_outline, color: context.scheme.onError),
-      ),
-      child: Material(
-        color: context.scheme.surface,
-        child: InkWell(
-          onTap: () => showTxnEditor(
-            context,
-            widget.controller,
-            kind: _kind,
-            row: row,
+  String _monthKey(Map<String, Object?> row) {
+    final date = bas.parseLooseDate(row['entry_date']);
+    return date == null
+        ? 'unknown'
+        : '${date.year}-${date.month.toString().padLeft(2, '0')}';
+  }
+
+  Widget _monthHeader(
+    BuildContext context,
+    String key,
+    List<Map<String, Object?>> rows,
+    int index,
+  ) {
+    final date = key == 'unknown' ? null : DateTime.parse('$key-01');
+    final total = _sumOf(rows, _moneyColumns.first.$2);
+    return Padding(
+      padding: EdgeInsets.fromLTRB(4, index == 0 ? 6 : 16, 4, 8),
+      child: Row(
+        children: [
+          Text(
+            date == null ? 'No date' : monthYear(bas.isoDate(date)),
+            style: context.text.titleMedium!.copyWith(fontSize: 13.5),
           ),
-          onLongPress: _kind == 'expenses'
-              ? () => _openRowMenu(context, row)
-              : null,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(13, 11, 14, 11),
-            child: Row(
-              children: [
-                IconBadge(
-                  icon: switch (_kind) {
-                    'income' => Icons.arrow_downward,
-                    'expenses' => Icons.arrow_upward,
-                    _ => Icons.person_outline,
-                  },
-                  background: tint.$1,
-                  foreground: tint.$2,
-                  size: 36,
-                ),
-                const SizedBox(width: 11),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: context.text.bodyMedium!.copyWith(
-                          fontWeight: FontWeight.w700,
-                          fontSize: 13.5,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        detail,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style:
-                            context.text.bodySmall!.copyWith(fontSize: 11.2),
-                      ),
-                    ],
+          const Spacer(),
+          Text(
+            '${rows.length} · ${money(total)}',
+            style: context.text.bodySmall!.copyWith(fontSize: 11),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _rowTile(
+    BuildContext context,
+    Map<String, Object?> row,
+    bool selecting,
+  ) {
+    final id = asInt(row['id']);
+    final selected = _selected.contains(id);
+    final highlighted = !selected && _matchesSearch(row);
+    final name = reports.recordTitle(_kind, row);
+    final columns = _moneyColumns;
+    final amount = asDouble(row[columns.first.$2]);
+    final notes = (row['notes'] ?? '').toString().trim();
+    final detail = [
+      shortDate(row['entry_date'].toString()),
+      switch (_kind) {
+        'income' => (row['income_type'] ?? '').toString(),
+        'expenses' =>
+          '${asDouble(row['business_use'], 100).toStringAsFixed(0)}% business',
+        _ => '',
+      },
+      if (_kind == 'expenses' && controller.hasAttachment(id))
+        'receipt attached',
+    ].where((part) => part.isNotEmpty).join('  ·  ');
+    final secondary = [
+      for (final (label, key) in columns.skip(1))
+        '$label ${money(asDouble(row[key]))}',
+    ].join('  ·  ');
+    final scheme = context.scheme;
+    return Material(
+      color: selected
+          ? scheme.primaryContainer
+          : highlighted
+          ? scheme.primaryContainer.withValues(alpha: 0.35)
+          : scheme.surface,
+      child: InkWell(
+        onTap: () => selecting
+            ? _toggleSelected(id)
+            : showTxnEditor(context, controller, kind: _kind, row: row),
+        onLongPress: () => _toggleSelected(id),
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(selecting ? 10 : 14, 10, 14, 10),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (selecting)
+                Padding(
+                  padding: const EdgeInsets.only(right: 10, top: 1),
+                  child: Icon(
+                    selected ? Icons.check_circle : Icons.radio_button_off,
+                    size: 20,
+                    color: selected ? scheme.primary : scheme.outline,
                   ),
                 ),
-                const SizedBox(width: 8),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      money(amount),
-                      style: moneyStyle(context,
-                          size: 14,
-                          weight: FontWeight.w800,
-                          color: _kind == 'income'
-                              ? context.tint.ok
-                              : context.scheme.onSurface),
+                      name.isEmpty
+                          ? (_kind == 'wages'
+                                ? '[no employee]'
+                                : '[no category]')
+                          : name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: context.text.bodyMedium!.copyWith(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 13.5,
+                      ),
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      subAmount,
-                      style: context.text.bodySmall!.copyWith(fontSize: 10.3),
+                      detail,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: context.text.bodySmall!.copyWith(fontSize: 11.2),
                     ),
+                    if (notes.isNotEmpty)
+                      Text(
+                        notes,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: context.text.bodySmall!.copyWith(
+                          fontSize: 11.2,
+                          fontStyle: FontStyle.italic,
+                        ),
+                      ),
                   ],
                 ),
-              ],
-            ),
+              ),
+              const SizedBox(width: 10),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    money(amount),
+                    style: moneyStyle(
+                      context,
+                      size: 14,
+                      weight: FontWeight.w800,
+                      color: _kind == 'income'
+                          ? context.tint.ok
+                          : scheme.onSurface,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  if (secondary.isNotEmpty)
+                    Text(
+                      secondary,
+                      style: context.text.bodySmall!.copyWith(fontSize: 10.3),
+                    ),
+                ],
+              ),
+            ],
           ),
         ),
       ),

@@ -12,8 +12,9 @@ import 'theme/app_theme.dart';
 import 'share.dart';
 import 'widgets/common.dart';
 
-String _slug(String text) =>
-    text.replaceAll(RegExp(r'[^A-Za-z0-9]+'), '-').replaceAll(RegExp('-+'), '-');
+String _slug(String text) => text
+    .replaceAll(RegExp(r'[^A-Za-z0-9]+'), '-')
+    .replaceAll(RegExp('-+'), '-');
 
 String _stamp() {
   final now = DateTime.now();
@@ -70,16 +71,17 @@ String basCsv(AppController controller) {
   final period = controller.isAnnual
       ? 'Annual'
       : '${bas.quarterShort[controller.selectedQuarter]}'
-          ' ${bas.quarterMonths[controller.selectedQuarter]}';
+            ' ${bas.quarterMonths[controller.selectedQuarter]}';
   final buffer = StringBuffer()
     ..writeln('Label,Code,Amount')
     ..writeln('Financial year,${ws.fy},')
     ..writeln('Period,$period,');
   for (final key in bas.fieldKeys) {
     final value = controller.basValues[key] ?? 0;
-    if (value.abs() > 0.00001 ||
-        const ['8A', '8B', '9'].contains(key)) {
-      buffer.writeln('"${bas.basLabels[key]}",$key,${value.toStringAsFixed(2)}');
+    if (value.abs() > 0.00001 || const ['8A', '8B', '9'].contains(key)) {
+      buffer.writeln(
+        '"${bas.basLabels[key]}",$key,${value.toStringAsFixed(2)}',
+      );
     }
   }
   return buffer.toString();
@@ -87,19 +89,23 @@ String basCsv(AppController controller) {
 
 Future<void> shareBasSummary(AppController controller) async {
   final ws = controller.worksheet!;
-  final period = controller.isAnnual ? 'Annual' : 'Q${controller.selectedQuarter}';
+  final period = controller.isAnnual
+      ? 'Annual'
+      : 'Q${controller.selectedQuarter}';
   await shareText(
     controller.basSummary(),
     subject: 'BAS ${ws.fy} $period — ${ws.businessName}',
   );
 }
 
-Future<void> copyBasSummary(BuildContext context, AppController controller) async {
+Future<void> copyBasSummary(
+  BuildContext context,
+  AppController controller,
+) async {
   await Clipboard.setData(ClipboardData(text: controller.basSummary()));
   if (context.mounted) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('BAS summary copied')),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(const SnackBar(content: Text('BAS summary copied')));
   }
 }
 
@@ -153,8 +159,8 @@ Future<void> shareRecordsPdf(
   final name = kind == 'income'
       ? 'Income'
       : kind == 'expenses'
-          ? 'Expenses'
-          : 'Wages';
+      ? 'Expenses'
+      : 'Wages';
   final period = quarter == null ? 'All year' : 'Q$quarter';
   final bytes = pdf.recordsPdfBytes(
     kind: kind,
@@ -192,23 +198,25 @@ Future<void> shareReportPdfFile(
   );
 }
 
-Future<void> shareRecordsCsv(
+/// Shares the rows exactly as the Records screen shows them, as CSV or TSV.
+Future<void> shareRecordsTable(
   AppController controller,
-  String kind,
-) async {
+  String kind, {
+  required List<Map<String, Object?>> rows,
+  int? quarter,
+  required bool tsv,
+}) async {
   final ws = controller.worksheet!;
-  final period = controller.isAnnual
-      ? 'Annual'
-      : 'Q${controller.selectedQuarter}';
+  final period = quarter == null ? 'All year' : 'Q$quarter';
   final name = kind == 'income'
       ? 'Income'
       : kind == 'expenses'
-          ? 'Expenses'
-          : 'Wages';
+      ? 'Expenses'
+      : 'Wages';
   await _deliver(
     controller,
-    '$name ${_slug(ws.businessName)} ${ws.fy} $period.csv',
-    controller.csvFor(kind),
+    '$name ${_slug(ws.businessName)} ${ws.fy} $period.${tsv ? 'tsv' : 'csv'}',
+    recordsTable(kind, rows, delimiter: tsv ? '\t' : ','),
     subject: '$name ${ws.fy} — ${ws.businessName}',
   );
 }
@@ -407,12 +415,18 @@ class _ShareOption extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(title,
-                          style: context.text.bodyMedium!
-                              .copyWith(fontWeight: FontWeight.w700, fontSize: 13.5)),
+                      Text(
+                        title,
+                        style: context.text.bodyMedium!.copyWith(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 13.5,
+                        ),
+                      ),
                       const SizedBox(height: 1),
-                      Text(subtitle,
-                          style: context.text.bodySmall!.copyWith(fontSize: 11.5)),
+                      Text(
+                        subtitle,
+                        style: context.text.bodySmall!.copyWith(fontSize: 11.5),
+                      ),
                     ],
                   ),
                 ),

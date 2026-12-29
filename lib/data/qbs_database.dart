@@ -533,10 +533,18 @@ class QbsDatabase {
   }
 
   void deleteTransaction(Worksheet ws, String kind, int rowId) {
+    deleteTransactions(ws, kind, [rowId]);
+  }
+
+  /// Deletes several rows after one backup of the file.
+  void deleteTransactions(Worksheet ws, String kind, List<int> rowIds) {
     _ensureWritable();
     final table = _table(ws, kind);
+    if (rowIds.isEmpty) return;
     backup();
-    _db.execute('DELETE FROM "$table" WHERE id = ?', [rowId]);
+    for (final rowId in rowIds) {
+      _db.execute('DELETE FROM "$table" WHERE id = ?', [rowId]);
+    }
   }
 
   int addCategory(Worksheet ws, Map<String, Object?> data) {

@@ -6,6 +6,7 @@ import '../../core/money.dart';
 import '../../data/app_controller.dart';
 import '../../data/qbs_database.dart';
 import '../../services/sound_service.dart';
+import '../receipts/scan_receipt.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
 
@@ -137,19 +138,10 @@ class _TxnEditorState extends State<_TxnEditor> {
           SheetHeader(
             title,
             subtitle: ws.businessName,
-            trailing: isEdit
-                ? IconButton(
-                    tooltip: 'Delete',
-                    icon: Icon(
-                      Icons.delete_outline,
-                      color: context.scheme.error,
-                    ),
-                    onPressed: _delete,
-                  )
-                : IconButton(
-                    icon: const Icon(Icons.close),
-                    onPressed: () => Navigator.of(context).pop(),
-                  ),
+            trailing: IconButton(
+              icon: const Icon(Icons.close),
+              onPressed: () => Navigator.of(context).pop(),
+            ),
           ),
           Expanded(
             child: Form(
@@ -743,8 +735,57 @@ class _TxnEditorState extends State<_TxnEditor> {
               icon: const Icon(Icons.playlist_add, size: 18),
               label: const Text('Save & add another'),
             ),
+          if (isEdit && kind == 'expenses') _receiptActions(context),
+          if (isEdit)
+            TextButton.icon(
+              onPressed: _saving ? null : _delete,
+              icon: const Icon(Icons.delete_outline, size: 18),
+              label: const Text('Delete This Entry'),
+              style: TextButton.styleFrom(
+                foregroundColor: context.scheme.error,
+              ),
+            ),
         ],
       ),
+    );
+  }
+
+  /// View, replace or attach the receipt photo of this expense.
+  Widget _receiptActions(BuildContext context) {
+    final id = asInt(widget.row!['id']);
+    final has = controller.hasAttachment(id);
+    Future<void> run(Future<void> Function() action) async {
+      await action();
+      if (mounted) setState(() {});
+    }
+
+    return Row(
+      children: [
+        Expanded(
+          child: OutlinedButton.icon(
+            onPressed: () => run(
+              () => has
+                  ? showReceiptPhoto(context, controller, id, widget.row!)
+                  : attachReceiptToExpense(context, controller, widget.row!),
+            ),
+            icon: Icon(
+              has ? Icons.receipt_long_outlined : Icons.add_a_photo_outlined,
+              size: 18,
+            ),
+            label: Text(has ? 'View receipt photo' : 'Attach receipt photo'),
+          ),
+        ),
+        if (has) ...[
+          const SizedBox(width: 8),
+          IconButton(
+            tooltip: 'Replace the receipt photo',
+            icon: const Icon(Icons.add_a_photo_outlined),
+            onPressed: () => run(
+              () => attachReceiptToExpense(context, controller, widget.row!),
+            ),
+          ),
+        ],
+      ],
     );
   }
 

@@ -1051,6 +1051,32 @@ class AppController extends ChangeNotifier {
     _scheduleCloudSync();
   }
 
+  /// Deletes several rows with a single backup.
+  void deleteTransactions(String kind, List<int> rowIds) {
+    _guard(() {
+      _requireDb().deleteTransactions(_requireWorksheet(), kind, rowIds);
+      _reloadData();
+    });
+    _scheduleCloudSync();
+  }
+
+  /// Applies the same [data] to several rows of one kind (batch edit).
+  void updateTransactions(
+    String kind,
+    List<int> rowIds,
+    Map<String, Object?> data,
+  ) {
+    _guard(() {
+      final db = _requireDb();
+      final ws = _requireWorksheet();
+      for (final rowId in rowIds) {
+        db.updateTransaction(ws, kind, rowId, data);
+      }
+      _reloadData();
+    });
+    _scheduleCloudSync();
+  }
+
   void addCategory(Map<String, Object?> data) {
     _guard(() {
       _requireDb().addCategory(_requireWorksheet(), data);
@@ -1181,17 +1207,6 @@ class AppController extends ChangeNotifier {
       quarter: _selectedQuarter == 0 ? null : _selectedQuarter,
       values: _basValues,
     );
-  }
-
-  String csvFor(String kind) {
-    final ws = _requireWorksheet();
-    final quarter = _selectedQuarter == 0 ? null : _selectedQuarter;
-    return switch (kind) {
-      'income' => reports.incomeCsv(_income, ws.taxYear, quarter),
-      'expenses' => reports.expenseCsv(_expenses, ws.taxYear, quarter),
-      'wages' => reports.wagesCsv(_wages, ws.taxYear, quarter),
-      _ => throw ArgumentError('unknown CSV kind $kind'),
-    };
   }
 
   String reportCsv(reports.ReportResult report) => reports.reportCsv(report);

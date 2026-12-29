@@ -6,10 +6,25 @@ import 'money.dart';
 import 'rules.dart';
 
 const List<String> reportMonths = [
-  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec', 'Jan', 'Feb', 'Mar',
-  'Apr', 'May', 'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
 ];
-const List<String> reportQuarters = ['Jul–Sep', 'Oct–Dec', 'Jan–Mar', 'Apr–Jun'];
+const List<String> reportQuarters = [
+  'Jul–Sep',
+  'Oct–Dec',
+  'Jan–Mar',
+  'Apr–Jun',
+];
 
 enum ReportKind { income, expenses, wages, superannuation, profitLoss }
 
@@ -19,20 +34,20 @@ enum ReportMode { inclusive, exclusive, gstOnly }
 
 extension ReportKindLabel on ReportKind {
   String get label => switch (this) {
-        ReportKind.income => 'Income',
-        ReportKind.expenses => 'Expenses',
-        ReportKind.wages => 'Wages',
-        ReportKind.superannuation => 'Super',
-        ReportKind.profitLoss => 'P&L',
-      };
+    ReportKind.income => 'Income',
+    ReportKind.expenses => 'Expenses',
+    ReportKind.wages => 'Wages',
+    ReportKind.superannuation => 'Super',
+    ReportKind.profitLoss => 'P&L',
+  };
 
   String get longLabel => switch (this) {
-        ReportKind.income => 'Income categories',
-        ReportKind.expenses => 'Expense categories',
-        ReportKind.wages => 'Employee wages',
-        ReportKind.superannuation => 'Employee super',
-        ReportKind.profitLoss => 'Profit & loss',
-      };
+    ReportKind.income => 'Income categories',
+    ReportKind.expenses => 'Expense categories',
+    ReportKind.wages => 'Employee wages',
+    ReportKind.superannuation => 'Employee super',
+    ReportKind.profitLoss => 'Profit & loss',
+  };
 }
 
 class ReportResult {
@@ -106,7 +121,9 @@ int? _bucket(Object? date, int fyEnd, ReportPeriod period) {
 }
 
 List<String> _categoryNames(
-    List<Map<String, Object?>> categories, String type) {
+  List<Map<String, Object?>> categories,
+  String type,
+) {
   final out = <String>[];
   for (final c in categories) {
     if ((c['category_type'] ?? '').toString().toUpperCase() != type) continue;
@@ -117,7 +134,9 @@ List<String> _categoryNames(
 }
 
 List<String> _employeeNames(
-    List<Map<String, Object?>> categories, List<Map<String, Object?>> wages) {
+  List<Map<String, Object?>> categories,
+  List<Map<String, Object?>> wages,
+) {
   final out = _categoryNames(categories, 'EMPLOYEE');
   for (final row in wages) {
     final name = (row['employee'] ?? '').toString();
@@ -240,9 +259,7 @@ ReportResult buildReport({
       for (var i = 0; i < n; i++)
         expNames.fold(0.0, (sum, name) => sum + (expGrid[name]?[i] ?? 0)),
     ];
-    final net = [
-      for (var i = 0; i < n; i++) totalIncome[i] - totalExpenses[i],
-    ];
+    final net = [for (var i = 0; i < n; i++) totalIncome[i] - totalExpenses[i]];
     final rows = <List<String>>[];
     final bold = <int>{};
     void blankLine() => rows.add(List<String>.filled(n + 1, ''));
@@ -341,20 +358,42 @@ ReportResult buildReport({
 // ---------------------------------------------------------------------------
 
 const List<String> incomeCsvHead = [
-  'Date', 'Category', 'Income With GST', 'GST-Free Income', 'Export Income',
-  'Income Total', 'Income Net GST', 'GST Received', 'Notes',
+  'Date',
+  'Category',
+  'Income With GST',
+  'GST-Free Income',
+  'Export Income',
+  'Income Total',
+  'Income Net GST',
+  'GST Received',
+  'Notes',
 ];
 const List<String> expenseCsvHead = [
-  'Date', 'Category', 'Non-Capital_', 'Capital', '% Business Use',
-  'Business Cost', 'Net GST', 'GST Paid', 'Notes',
+  'Date',
+  'Category',
+  'Non-Capital_',
+  'Capital',
+  '% Business Use',
+  'Business Cost',
+  'Net GST',
+  'GST Paid',
+  'Notes',
 ];
 const List<String> wagesCsvHead = [
-  'Date', 'Employee', 'Wage', 'Withheld Type', 'Withheld',
-  'Superannuation', 'Notes',
+  'Date',
+  'Employee',
+  'Wage',
+  'Withheld Type',
+  'Withheld',
+  'Superannuation',
+  'Notes',
 ];
 
 List<Map<String, Object?>> periodRows(
-    List<Map<String, Object?>> rows, int fyEnd, int? quarter) {
+  List<Map<String, Object?>> rows,
+  int fyEnd,
+  int? quarter,
+) {
   if (quarter == null) {
     return rows
         .where((r) => quarterOf(r['entry_date'], fyEnd) != null)
@@ -365,130 +404,193 @@ List<Map<String, Object?>> periodRows(
       .toList();
 }
 
-/// Filters a Records list the way the Records tab does: financial year,
-/// optional quarter (0/null means all year), free-text search and newest-first
-/// ordering. Used by both the screen and the PDF export so they always agree.
-List<Map<String, Object?>> filterRecordRows({
-  required String kind,
-  required List<Map<String, Object?>> rows,
-  required int fyEnd,
-  int quarter = 0,
-  String search = '',
-}) {
+/// Sort orders offered on the Records screen.
+enum RecordSort { date, category, amount }
+
+/// The name a Records row is listed under: its category, or the employee.
+String recordTitle(String kind, Map<String, Object?> row) => switch (kind) {
+  'income' => (row['income_category'] ?? '').toString(),
+  'expenses' => (row['expense_category'] ?? '').toString(),
+  _ => (row['employee'] ?? '').toString(),
+};
+
+/// The money column a Records row is sorted and totalled by.
+String recordAmountKey(String kind) => kind == 'wages' ? 'wage' : 'amount';
+
+/// Whether a row matches a free-text search over its name, notes, date and
+/// amount. An empty search matches everything.
+bool recordMatchesSearch(String kind, Map<String, Object?> row, String search) {
   final needle = search.trim().toLowerCase();
-  String titleFor(Map<String, Object?> row) => switch (kind) {
-        'income' => (row['income_category'] ?? '').toString(),
-        'expenses' => (row['expense_category'] ?? '').toString(),
-        _ => (row['employee'] ?? '').toString(),
-      };
-  final amountKey = kind == 'wages' ? 'wage' : 'amount';
-  final out = rows.where((row) {
-    final q = quarterOf(row['entry_date'], fyEnd);
-    if (q == null) return false;
-    if (quarter != 0 && q != quarter) return false;
-    if (needle.isEmpty) return true;
-    final haystack = [
-      titleFor(row),
-      row['notes'] ?? '',
-      row['entry_date'] ?? '',
-      money(asDouble(row[amountKey])),
-    ].join(' ').toLowerCase();
-    return haystack.contains(needle);
-  }).toList();
+  if (needle.isEmpty) return true;
+  final haystack = [
+    recordTitle(kind, row),
+    row['notes'] ?? '',
+    row['entry_date'] ?? '',
+    money(asDouble(row[recordAmountKey(kind)])),
+  ].join(' ').toLowerCase();
+  return haystack.contains(needle);
+}
+
+/// Distinct, alphabetically sorted category (or employee) names in [rows].
+List<String> recordTitles(String kind, List<Map<String, Object?>> rows) {
+  final names = <String>{
+    for (final row in rows)
+      if (recordTitle(kind, row).trim().isNotEmpty) recordTitle(kind, row),
+  }.toList()..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+  return names;
+}
+
+/// Orders Records rows by [sort]. Ties fall back to newest date first, then
+/// newest id.
+List<Map<String, Object?>> sortRecordRows(
+  String kind,
+  List<Map<String, Object?>> rows, {
+  RecordSort sort = RecordSort.date,
+  bool descending = true,
+}) {
+  final amountKey = recordAmountKey(kind);
+  int byDate(Map<String, Object?> a, Map<String, Object?> b) =>
+      (a['entry_date'] ?? '').toString().compareTo(
+        (b['entry_date'] ?? '').toString(),
+      );
+  final out = [...rows];
   out.sort((a, b) {
-    final dateCompare = (b['entry_date'] ?? '')
-        .toString()
-        .compareTo((a['entry_date'] ?? '').toString());
-    if (dateCompare != 0) return dateCompare;
+    final main = switch (sort) {
+      RecordSort.date => byDate(a, b),
+      RecordSort.category => recordTitle(
+        kind,
+        a,
+      ).toLowerCase().compareTo(recordTitle(kind, b).toLowerCase()),
+      RecordSort.amount => asDouble(
+        a[amountKey],
+      ).compareTo(asDouble(b[amountKey])),
+    };
+    final ordered = descending ? -main : main;
+    if (ordered != 0) return ordered;
+    final newest = byDate(b, a);
+    if (newest != 0) return newest;
     return asInt(b['id']).compareTo(asInt(a['id']));
   });
   return out;
 }
 
-String _csvCell(Object? value) {
+/// Filters a Records list the way the Records tab does: financial year,
+/// optional quarter (0 means all year), optional category or employee, a
+/// free-text search and a sort order. The screen and the exports both use it.
+List<Map<String, Object?>> filterRecordRows({
+  required String kind,
+  required List<Map<String, Object?>> rows,
+  required int fyEnd,
+  int quarter = 0,
+  String category = '',
+  String search = '',
+  RecordSort sort = RecordSort.date,
+  bool descending = true,
+}) {
+  final out = rows.where((row) {
+    final q = quarterOf(row['entry_date'], fyEnd);
+    if (q == null) return false;
+    if (quarter != 0 && q != quarter) return false;
+    if (category.isNotEmpty && recordTitle(kind, row) != category) {
+      return false;
+    }
+    return recordMatchesSearch(kind, row, search);
+  }).toList();
+  return sortRecordRows(kind, out, sort: sort, descending: descending);
+}
+
+String _csvCell(Object? value, String delimiter) {
   final text = value?.toString() ?? '';
-  if (text.contains(',') || text.contains('"') || text.contains('\n')) {
+  // Tab files have no quoting convention, so keep each value on one line.
+  if (delimiter == '\t') return text.replaceAll(RegExp(r'[\t\r\n]+'), ' ');
+  if (text.contains(delimiter) || text.contains('"') || text.contains('\n')) {
     return '"${text.replaceAll('"', '""')}"';
   }
   return text;
 }
 
-String _csv(List<String> head, List<List<Object?>> rows) {
+String _csv(
+  List<String> head,
+  List<List<Object?>> rows, {
+  String delimiter = ',',
+}) {
   final buffer = StringBuffer();
-  buffer.writeln(head.map(_csvCell).join(','));
+  buffer.writeln(head.map((c) => _csvCell(c, delimiter)).join(delimiter));
   for (final row in rows) {
-    buffer.writeln(row.map(_csvCell).join(','));
+    buffer.writeln(row.map((c) => _csvCell(c, delimiter)).join(delimiter));
   }
   return buffer.toString();
 }
 
-String incomeCsv(
-    List<Map<String, Object?>> rows, int fyEnd, int? quarter) {
-  final out = <List<Object?>>[];
-  for (final r in periodRows(rows, fyEnd, quarter)) {
-    final type = (r['income_type'] ?? '').toString().toLowerCase();
-    final amount = asDouble(r['amount']);
-    out.add([
-      r['entry_date'],
-      r['income_category'],
-      roundCents(type.contains('with gst') ? amount : 0),
-      roundCents(
-          type.contains('gst-free') || type.contains('gst free') ? amount : 0),
-      roundCents(type.contains('export') ? amount : 0),
-      roundCents(amount),
-      roundCents(asDouble(r['nett_gst'])),
-      roundCents(asDouble(r['gst'])),
-      r['notes'] ?? '',
-    ]);
-  }
-  return _csv(incomeCsvHead, out);
+List<Object?> _incomeLine(Map<String, Object?> r) {
+  final type = (r['income_type'] ?? '').toString().toLowerCase();
+  final amount = asDouble(r['amount']);
+  return [
+    r['entry_date'],
+    r['income_category'],
+    roundCents(type.contains('with gst') ? amount : 0),
+    roundCents(
+      type.contains('gst-free') || type.contains('gst free') ? amount : 0,
+    ),
+    roundCents(type.contains('export') ? amount : 0),
+    roundCents(amount),
+    roundCents(asDouble(r['nett_gst'])),
+    roundCents(asDouble(r['gst'])),
+    r['notes'] ?? '',
+  ];
 }
 
-String expenseCsv(
-    List<Map<String, Object?>> rows, int fyEnd, int? quarter) {
-  final out = <List<Object?>>[];
-  for (final r in periodRows(rows, fyEnd, quarter)) {
-    final type = (r['expense_type'] ?? '').toString().toLowerCase();
-    final amount = asDouble(r['amount']);
-    final isCapital = type.contains('capital') &&
-        !type.contains('non-capital') &&
-        !type.contains('non capital');
-    out.add([
-      r['entry_date'],
-      r['expense_category'],
-      roundCents(isCapital ? 0 : amount),
-      roundCents(isCapital ? amount : 0),
-      r['business_use'],
-      roundCents(asDouble(r['business_amount'])),
-      roundCents(asDouble(r['nett_gst'])),
-      roundCents(asDouble(r['gst'])),
-      r['notes'] ?? '',
-    ]);
-  }
-  return _csv(expenseCsvHead, out);
+List<Object?> _expenseLine(Map<String, Object?> r) {
+  final type = (r['expense_type'] ?? '').toString().toLowerCase();
+  final amount = asDouble(r['amount']);
+  final isCapital =
+      type.contains('capital') &&
+      !type.contains('non-capital') &&
+      !type.contains('non capital');
+  return [
+    r['entry_date'],
+    r['expense_category'],
+    roundCents(isCapital ? 0 : amount),
+    roundCents(isCapital ? amount : 0),
+    r['business_use'],
+    roundCents(asDouble(r['business_amount'])),
+    roundCents(asDouble(r['nett_gst'])),
+    roundCents(asDouble(r['gst'])),
+    r['notes'] ?? '',
+  ];
 }
 
-String wagesCsv(
-    List<Map<String, Object?>> rows, int fyEnd, int? quarter) {
-  final out = <List<Object?>>[];
-  for (final r in periodRows(rows, fyEnd, quarter)) {
-    out.add([
-      r['entry_date'],
-      r['employee'],
-      roundCents(asDouble(r['wage'])),
-      r['withheld_type'],
-      roundCents(asDouble(r['withheld'])),
-      roundCents(asDouble(r['superannuation'])),
-      r['notes'] ?? '',
-    ]);
-  }
-  return _csv(wagesCsvHead, out);
+List<Object?> _wagesLine(Map<String, Object?> r) => [
+  r['entry_date'],
+  r['employee'],
+  roundCents(asDouble(r['wage'])),
+  r['withheld_type'],
+  roundCents(asDouble(r['withheld'])),
+  roundCents(asDouble(r['superannuation'])),
+  r['notes'] ?? '',
+];
+
+/// CSV or TSV (`delimiter: '\t'`) for exactly the rows given, in the order
+/// given. The caller passes the visible rows, so exports match the screen.
+String recordsTable(
+  String kind,
+  List<Map<String, Object?>> rows, {
+  String delimiter = ',',
+}) {
+  final (head, lines) = switch (kind) {
+    'income' => (incomeCsvHead, [for (final r in rows) _incomeLine(r)]),
+    'expenses' => (expenseCsvHead, [for (final r in rows) _expenseLine(r)]),
+    'wages' => (wagesCsvHead, [for (final r in rows) _wagesLine(r)]),
+    _ => throw ArgumentError('unknown records kind $kind'),
+  };
+  return _csv(head, lines, delimiter: delimiter);
 }
+
+String incomeCsv(List<Map<String, Object?>> rows, int fyEnd, int? quarter) =>
+    recordsTable('income', periodRows(rows, fyEnd, quarter));
 
 String reportCsv(ReportResult report) {
-  final out = <List<Object?>>[
-    for (final row in report.rows) row,
-  ];
+  final out = <List<Object?>>[for (final row in report.rows) row];
   return _csv(report.headers, out);
 }
 
@@ -507,9 +609,29 @@ String basSummaryText({
   if (abn.trim().isNotEmpty) buffer.writeln('ABN ${abn.trim()}');
   buffer.writeln();
   for (final key in const [
-    'G1', 'G2', 'G3', 'G10', 'G11', '1A', '1B',
-    'W1', 'W2', 'W3', 'W4', 'W5',
-    '5A', '5B', '6A', '6B', '7', '1C', '1D', '1E', '1F', '7C', '7D',
+    'G1',
+    'G2',
+    'G3',
+    'G10',
+    'G11',
+    '1A',
+    '1B',
+    'W1',
+    'W2',
+    'W3',
+    'W4',
+    'W5',
+    '5A',
+    '5B',
+    '6A',
+    '6B',
+    '7',
+    '1C',
+    '1D',
+    '1E',
+    '1F',
+    '7C',
+    '7D',
   ]) {
     final value = values[key] ?? 0;
     if (value.abs() > 0.00001) {
@@ -523,8 +645,10 @@ String basSummaryText({
     ..writeln('9 Payment or refund: ${money(values['9'] ?? 0)}');
   buffer
     ..writeln()
-    ..writeln('Calculated on your phone from your own .qbs data and the ATO '
-        'rate table. Not tax advice — check every figure against the ATO '
-        'before lodging.');
+    ..writeln(
+      'Calculated on your phone from your own .qbs data and the ATO '
+      'rate table. Not tax advice — check every figure against the ATO '
+      'before lodging.',
+    );
   return buffer.toString();
 }
