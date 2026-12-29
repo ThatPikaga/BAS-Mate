@@ -46,13 +46,12 @@ same Dart/Flutter source. The desktop companion, OpenAusBAS-Desktop, shares the
 
 | | |
 |---|---|
-| **BAS** | G1, G2, G3, G10, G11, 1A, 1B, W1–W5, 5A, 5B, 6A, 6B, 1C–1F, 7, 7C, 7D, 8A, 8B and 9, for each quarter or the full year. |
-| **Records** | Income, expenses and wages with search, quarter filters, category search, duplicate confirmation and swipe-to-delete with a backup. |
+| **BAS** | G1, G2, G3, G10, G11, 1A, 1B, W1–W5, 5A, 5B, 6A, 6B, 1C–1F, 7, 7C, 7D, 8A, 8B and 9, for the year, a quarter or a month, with PDF, CSV and TSV share. |
+| **Records** | Income, expenses and wages with a kind selector, period, category and search filters, footer totals, sort, multi-select batch edit and PDF/CSV/TSV export of the visible rows. |
 | **Receipts** | On-device OCR (ML Kit on Android, Tesseract in the browser), parsing, category suggestions and a review screen before anything is saved. |
-| **Reports** | Income, expenses, wages, super and profit & loss by month, quarter or year, with PDF and CSV export. |
-| **Calculator** | A BAS/GST/PAYG scratchpad with what-if fields, workings and copy/share. |
+| **Reports** | Income, expenses, wages, super and profit & loss by month, quarter or year, with PDF, CSV and TSV export. |
 | **Data** | Real `.qbs` files, automatic timestamped backups, import/export, and data-health checks. |
-| **Tutorial** | A 20-step, chaptered, scrollable guided tour covering every workflow and field, replayable from Settings. |
+| **Tutorial** | A 19-step, 11-chapter, scrollable guided tour covering every workflow and field, replayable from Settings. |
 | **Look** | System / Light / Dark theme and sound effects; classic layout with rounded cards everywhere. |
 | **Sync** | Optional single-click Google Drive sync through a hidden `openausbas-sync.qbs` file in your own Drive. |
 
@@ -66,10 +65,10 @@ System/Light/Dark appearance setting.
   <tr>
     <td width="33%"><img src="docs/screenshots/bas.png" alt="BAS screen with quarterly GST and PAYG figures"><br><sub><b>BAS</b> — quarterly or annual payment/refund and label groups</sub></td>
     <td width="33%"><img src="docs/screenshots/records.png" alt="Records screen listing income transactions"><br><sub><b>Records</b> — income, expenses and wages with search and filters</sub></td>
-    <td width="33%"><img src="docs/screenshots/reports.png" alt="Reports screen with profit and loss"><br><sub><b>Reports</b> — category and P&amp;L tables with PDF and CSV export</sub></td>
+    <td width="33%"><img src="docs/screenshots/reports.png" alt="Reports screen with profit and loss"><br><sub><b>Reports</b> — category and P&amp;L tables with PDF, CSV and TSV export</sub></td>
   </tr>
   <tr>
-    <td width="33%"><img src="docs/screenshots/calculator.png" alt="BAS scratchpad calculator with GST and PAYG fields"><br><sub><b>Calc</b> — BAS/GST/PAYG scratchpad</sub></td>
+    <td width="33%"><sub><b>BAS tab</b> — periods, GST and PAYG cards, owe/owed cards, payment workings and PDF, CSV and TSV share.</sub></td>
     <td width="33%"><img src="docs/screenshots/categories.png" alt="Categories sheet with search field"><br><sub><b>Categories</b> — search, edit and add categories and employees</sub></td>
     <td width="33%"><img src="docs/screenshots/category-picker.png" alt="Category picker sheet with search field"><br><sub><b>Category picker</b> — search or create a category while adding a row</sub></td>
   </tr>
@@ -85,6 +84,18 @@ serve `build/web`, and capture at a 393×851 phone viewport with the demo data
 loaded.
 
 ## Features
+
+### The BAS tab
+
+The first tab is **BAS**. It works from the same ledger as the other tabs:
+
+- **Periods:** Annual, Q1–Q4 and Monthly chips. Monthly opens the month-by-month sheet.
+- **Reporting option:** the GST reporting option (1, 2 or 3) for the period.
+- **GST and PAYG cards:** the label groups for the period, each with its workings.
+- **Owe and owed cards:** amounts you owe (8A) and amounts the ATO owes (8B). Each
+  has an **Edit** for that quarter's PAYG instalment settings (5A, T7, T8 and T9).
+- **Payment strip:** the 9 payment or refund figure, with its workings.
+- **Share:** the BAS summary text, PDF, CSV and TSV for the period on screen.
 
 ### BAS and ATO labels
 
@@ -112,6 +123,15 @@ loaded.
 
 ### Records, categories and receipts
 
+- **Records tab:** pick **Income**, **Expenses** or **Wages**. The period chips
+  (All, Q1–Q4) and the category filter narrow the list. The search box only
+  narrows it in **Filter mode** (the filter button). A footer shows **TOTAL** or
+  **FILTERED** for the visible rows, with an **ITEMS** count. Rows are compact and
+  the **Sort** menu reorders them. Long-press rows to multi-select, then use
+  **Edit** (batch edit for income and expenses) or **Delete**, which keeps a
+  backup. The entry editor has **Delete This Entry**. The Records export menu
+  writes exactly the visible rows as PDF, CSV or TSV.
+
 - Income rows store amount, category, GST treatment (GST-free, export or
   GST-inclusive), date and notes.
 - Expense rows store amount, category, expense type (non-capital, capital,
@@ -127,7 +147,7 @@ loaded.
   merchant/ABN/date/total/GST parsing, a six-step categoriser (history, merchant
   base, keywords, known ABNs, amount heuristics, fallback), GST mismatch
   warnings and a full review screen. The photo is kept with the expense row.
-  Attach, replace or view a receipt later by long-pressing an expense.
+  Attach, replace or view a receipt later from the expense editor.
 - **Duplicates:** duplicate income, expense, wage or category entries prompt for
   confirmation before saving.
 
@@ -140,7 +160,7 @@ loaded.
   report PDF, CSV and TSV, and `.qbs` copies through the Android share sheet or
   browser download. Records PDFs follow the selected kind, quarter filter and
   search, and include a totals row; report PDFs include headers, totals and
-  page numbers.
+  page numbers. Every PDF footer reads `Page N of M`.
 - **Files and backups:** multiple `.qbs` data files, multiple worksheets per
   file, automatic timestamped backups before the first change and before
   restores, manual backups, one-tap restore with a safety copy, and validated
@@ -150,7 +170,7 @@ loaded.
 
 ### Guided tutorial and help
 
-The first launch opens a **20-step spotlight tour grouped into 12 chapters**:
+The first launch opens a **19-step spotlight tour grouped into 11 chapters**:
 
 1. Getting started & worksheets — welcome, BAS home, worksheets/financial years.
 2. Categories & employees — chart of accounts, search, GST defaults, super rates.
@@ -161,16 +181,15 @@ The first launch opens a **20-step spotlight tour grouped into 12 chapters**:
    7/7C/7D, 8A/8B/9, extras, PAYG instalment method, sharing warnings and the
    lodging disclaimer.
 6. Data health — checks, warnings and backup link.
-7. Reports & exports — report kinds, periods, GST modes, PDF/CSV and `.qbs`
+7. Reports & exports — report kinds, periods, GST modes, PDF/CSV/TSV and `.qbs`
    sharing.
-8. Calculator — GST/PAYG scratchpad fields, option 3, extras and workings.
-9. Records — tabs, search, filters, grouped rows, editing, deleting, receipt
-   long-press actions and PDF/CSV export.
-10. Cloud sync & backups — data files, automatic backups, restore/import and
+8. Records — kinds, period and category filters, search, footer totals, sort,
+   multi-select batch edit, deleting and PDF/CSV/TSV export.
+9. Cloud sync & backups — data files, automatic backups, restore/import and
     optional Google Drive sync/conflicts.
-11. Settings & updates — worksheet card, appearance, ATO rates, browser install,
+10. Settings & updates — worksheet card, appearance, ATO rates, browser install,
     About, replay and web update prompt.
-12. All set — recap and where to replay the tour.
+11. All set — recap and where to replay the tour.
 
 Each card shows the chapter and step progress, scrolls on a phone, keeps
 Back / Skip / Next / Done controls fixed, and exposes accessible Semantics.
@@ -376,7 +395,7 @@ More detail: [`docs/WEB.md`](docs/WEB.md), [`docs/HOSTING.md`](docs/HOSTING.md),
 
 ## Version
 
-Current version: **0.6.0+7**. See [`CHANGELOG.md`](CHANGELOG.md) for the release
+Current version: **0.7.0+8**. See [`CHANGELOG.md`](CHANGELOG.md) for the release
 history.
 
 ## Contributing and license

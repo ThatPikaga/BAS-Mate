@@ -539,7 +539,7 @@ class _Pdf {
     );
     objs[infoNum] = latin1.encode(
       '<< /Title (${_esc(_clean(title))}) /Author (OpenAusBAS) '
-      '/Creator (OpenAusBAS 0.6.0) /CreationDate (${_pdfDate()}) >>',
+      '/Creator (OpenAusBAS 0.7.0) /CreationDate (${_pdfDate()}) >>',
     );
 
     final out = <int>[];

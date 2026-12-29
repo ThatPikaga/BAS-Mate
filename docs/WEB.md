@@ -17,7 +17,7 @@ shorter, more technical companion to this page.
 **What it is**
 
 - The same OpenAusBAS: worksheets, GST, PAYG withholding, BAS summaries, reports,
-  categories, records and PDF/CSV exports.
+  categories, records and PDF, CSV and TSV exports.
 - A full **19-step guided tutorial** grouped into chapters, covering every screen
   and field with a scrollable card, Back/Next/Skip/Done, progress and chapter
   labels, and accessible semantics. It auto-shows once and can be replayed from

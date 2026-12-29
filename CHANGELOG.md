@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.7.0
+
+### Changed
+
+- **Calculator tab removed.** Its BAS/GST/PAYG scratchpad now lives in the BAS
+  tab, so the app has four tabs: BAS, Records, Reports and Settings.
+- **Records screens reworked**: period, category and search filters with a
+  Filter mode, footer TOTAL / FILTERED totals with an ITEMS count, compact rows,
+  a sort menu, long-press multi-select with batch edit for income and expenses,
+  and Delete This Entry in the editor.
+- **PDF spacing rewritten** for Records, Reports and BAS exports, with
+  `Page N of M` footers.
+- **TSV added** to the Records, Reports and BAS share menus, alongside PDF and
+  CSV. Exports match the rows and figures on screen.
+- **Tutorial rewritten** as a 19-step tour in 11 chapters.
+- Version bumped to 0.7.0+8.
+
+### Removed
+
+- **Full export** removed for parity with the desktop app.
+- Redundant controls removed: swipe-to-delete on Records rows and the row
+  receipt long-press. Receipt view and attach now live in the expense editor.
+
 ## 0.6.0
 
 ### Added

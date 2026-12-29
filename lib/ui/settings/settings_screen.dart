@@ -197,7 +197,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   _tile(
                     context,
                     icon: Icons.offline_bolt_outlined,
-                    title: 'OpenAusBAS 0.6.0',
+                    title: 'OpenAusBAS 0.7.0',
                     subtitle: 'No network code runs unless you check rates or use cloud backup',
                   ),
                   _tile(
