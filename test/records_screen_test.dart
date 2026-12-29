@@ -279,17 +279,20 @@ void main() {
     );
     expect(visible, hasLength(1));
 
-    final csv = reports.recordsTable('income', visible).trim().split('\n');
+    final csv = reports
+        .recordsTable('income', visible, reports.TableFormat.csv)
+        .trim()
+        .split('\n');
     expect(csv, hasLength(2));
     expect(csv.last, contains('Workshop'));
     expect(csv.join('\n'), isNot(contains('Invoice 7')));
 
     final tsv = reports
-        .recordsTable('income', visible, delimiter: '\t')
+        .recordsTable('income', visible, reports.TableFormat.tsv)
         .trim()
         .split('\n');
-    expect(tsv.first.split('\t'), reports.incomeCsvHead);
-    expect(tsv.last.split('\t'), hasLength(reports.incomeCsvHead.length));
+    expect(tsv.first.split('\t'), reports.recordsHead('income'));
+    expect(tsv.last.split('\t'), hasLength(reports.recordsHead('income').length));
     expect(tsv.last, contains('Workshop'));
   });
 

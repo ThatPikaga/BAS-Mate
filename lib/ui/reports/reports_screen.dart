@@ -121,7 +121,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                 Text(
                   _kind == ReportKind.profitLoss
                       ? 'Profit and loss uses GST-exclusive figures, like the desktop app.'
-                      : 'Figures come from this worksheet only. Export the table as PDF or CSV with the share button.',
+                      : 'Figures come from this worksheet only. Export the table as PDF, CSV or TSV with the share button.',
                   style: context.text.bodySmall!.copyWith(fontSize: 11.5),
                 ),
               ],

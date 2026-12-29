@@ -136,8 +136,8 @@ loaded.
 - **Reports:** income, expenses, wages, superannuation and profit & loss, with
   month, quarter and annual views and GST-inclusive, GST-exclusive or GST-only
   modes (tax included/excluded/only for wages).
-- **Exports:** BAS summary text, BAS PDF, BAS CSV, Records PDF and CSV,
-  report PDF and CSV, and `.qbs` copies through the Android share sheet or
+- **Exports:** BAS summary text, BAS PDF, BAS CSV and TSV, Records PDF, CSV and TSV,
+  report PDF, CSV and TSV, and `.qbs` copies through the Android share sheet or
   browser download. Records PDFs follow the selected kind, quarter filter and
   search, and include a totals row; report PDFs include headers, totals and
   page numbers.

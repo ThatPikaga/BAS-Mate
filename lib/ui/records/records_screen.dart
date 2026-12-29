@@ -266,7 +266,9 @@ class _RecordsScreenState extends State<RecordsScreen> {
           _kind,
           rows: rows,
           quarter: quarter,
-          tsv: format == 'tsv',
+          format: format == 'tsv'
+              ? reports.TableFormat.tsv
+              : reports.TableFormat.csv,
         );
       }
     } catch (error) {

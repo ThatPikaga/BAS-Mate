@@ -170,9 +170,9 @@ void main() {
     expect(salesRow[5], r'$1,650.00'); // Annual
   });
 
-  test('CSV headers match the desktop app', () {
-    final csv = incomeCsv(db.transactions(ws, 'income'), 2024, null);
-    expect(csv.split('\n').first, incomeCsvHead.join(','));
+  test('CSV headers match the Records list and PDF', () {
+    final csv = recordsTable('income', db.transactions(ws, 'income'), TableFormat.csv);
+    expect(csv.split('\n').first, recordsHead('income').join(','));
     expect(csv, contains('Sales'));
   });
 

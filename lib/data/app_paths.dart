@@ -14,7 +14,6 @@ class AppPaths {
 
   String get dataDir => joinPath(root, 'data');
   String get backupsDir => joinPath(root, 'backups');
-  String get exportsDir => joinPath(root, 'exports');
 
   /// Universal, on both platforms, so a worksheet is portable.
   String get configFile => joinPath(root, 'config.json');
@@ -35,7 +34,7 @@ class AppPaths {
   }
 
   void ensureDirs() {
-    for (final dir in [root, dataDir, backupsDir, exportsDir]) {
+    for (final dir in [root, dataDir, backupsDir]) {
       fs.ensureDir(dir);
     }
   }

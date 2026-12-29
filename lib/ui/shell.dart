@@ -199,7 +199,7 @@ class _AppShellState extends State<AppShell> {
           'The BAS screen highlights rows that need attention and shows smart '
           'checks for GST anomalies, repeating bills, missing categories and '
           'empty quarters. The share button offers Share as text, Export BAS '
-          'CSV, Export BAS PDF, Copy summary and Share the .qbs file. The footer '
+          'CSV or TSV, Export BAS PDF, Copy summary and Share the .qbs file. The footer '
           'records which '
           'ATO rate table was used. OpenAusBAS only calculates from your .qbs '
           'data: it does not lodge a BAS, give tax advice or send anything to '
@@ -225,7 +225,7 @@ class _AppShellState extends State<AppShell> {
     ),
     TutorialStep(
       chapter: 'Reports & exports',
-      title: 'Reports, PDF and CSV exports',
+      title: 'Reports, PDF, CSV and TSV exports',
       body:
           'The Reports tab switches between Income, Expenses, Wages, Super '
           'and P&L, each with a summary card, a Month / Quarter / Year '
@@ -233,25 +233,25 @@ class _AppShellState extends State<AppShell> {
           'Without tax or Tax only for wages). Profit & loss shows income '
           'minus expenses excluding GST; Super shows superannuation recorded '
           'on wages. Swipe the table sideways to see every period. The share '
-          'icon exports the current report as a formatted PDF or as CSV. '
-          'Records also has Export this list as PDF or CSV in its menu, and '
+          'icon exports the current report as a formatted PDF, CSV or TSV. '
+          'Records also has Export this list as PDF, CSV or TSV in its menu, and '
           'BAS/backup screens can share their own files.',
       tabIndex: 2,
       targetKey: _tabKeys[2],
     ),
     TutorialStep(
       chapter: 'Reports & exports',
-      title: 'Sharing, PDF/CSV exports and .qbs copies',
+      title: 'Sharing, PDF/CSV/TSV exports and .qbs copies',
       body:
           'There are several ways to take your figures with you. On the BAS '
-          'tab, the share icon offers a plain-text summary, a BAS PDF and CSV '
+          'tab, the share icon offers a plain-text summary, a BAS PDF, CSV and TSV '
           'with every label code and amount, copying the summary, or sharing '
           'the whole .qbs file. Reports has a share button for the current '
-          'table as PDF or CSV, Records has Export this list as PDF or CSV in '
+          'table as PDF, CSV or TSV, Records has Export this list as PDF, CSV or TSV in '
           'its menu (PDF follows the selected kind, quarter and search), and '
           'Settings → Data can share a data file or a backup. On Android this '
           'opens the share sheet; in the browser it downloads the file. PDF is '
-          'ready to print or send, CSV opens in any spreadsheet, and a .qbs '
+          'ready to print or send, CSV and TSV open in any spreadsheet, and a .qbs '
           'copy can be imported into OpenAusBAS here, on another device, or '
           'in the desktop companion.',
       tabIndex: 2,
@@ -286,7 +286,7 @@ class _AppShellState extends State<AppShell> {
           'is made before every change. Use the + button for the shared '
           'expense scan-or-type flow, the tag icon for Categories, and the '
           '⋮ menu to export the current list as PDF (following kind, quarter '
-          'and search) or CSV.',
+          'and search), CSV or TSV.',
       tabIndex: 1,
       targetKey: _tabKeys[1],
     ),
