@@ -17,10 +17,10 @@ String _slug(String text) => text
     .replaceAll(RegExp('-+'), '-');
 
 String _recordsName(String kind) => switch (kind) {
-      'income' => 'Income',
-      'expenses' => 'Expenses',
-      _ => 'Wages',
-    };
+  'income' => 'Income',
+  'expenses' => 'Expenses',
+  _ => 'Wages',
+};
 
 String _stamp() {
   final now = DateTime.now();
@@ -72,6 +72,19 @@ Future<void> shareStoredFile(AppController controller, AppFile file) async {
   );
 }
 
+/// Runs an export or a BAS edit and reports a failure in a snackbar instead of
+/// throwing.
+Future<void> guardAction(
+  BuildContext context,
+  Future<void> Function() run,
+) async {
+  try {
+    await run();
+  } catch (error) {
+    if (context.mounted) _showError(context, error);
+  }
+}
+
 Future<void> shareBasSummary(AppController controller) async {
   final ws = controller.worksheet!;
   final period = controller.isAnnual
@@ -94,10 +107,7 @@ Future<void> copyBasSummary(
   }
 }
 
-Future<void> shareBasTable(
-  AppController controller,
-  TableFormat format,
-) async {
+Future<void> shareBasTable(AppController controller, TableFormat format) async {
   final ws = controller.worksheet!;
   final quarter = controller.isAnnual ? null : controller.selectedQuarter;
   final period = quarter == null ? 'Annual' : 'Q$quarter';

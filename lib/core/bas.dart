@@ -27,12 +27,7 @@ const Map<int, String> quarterNames = {
   4: 'Q4 Apr–Jun',
 };
 
-const Map<int, String> quarterShort = {
-  1: 'Q1',
-  2: 'Q2',
-  3: 'Q3',
-  4: 'Q4',
-};
+const Map<int, String> quarterShort = {1: 'Q1', 2: 'Q2', 3: 'Q3', 4: 'Q4'};
 
 const Map<int, String> quarterMonths = {
   1: 'Jul–Sep',
@@ -43,19 +38,61 @@ const Map<int, String> quarterMonths = {
 
 /// Extras labels that are amounts (as opposed to per-quarter options).
 const List<String> extraFields = [
-  '1C', '1D', '1E', '1F', '5A', '5B', '6A', '6B', '7', '7C', '7D',
-  'G21', 'G22', 'G23', 'G24', 'T1', 'T2', 'T3', 'T4', 'T4a', 'T7', 'T8',
-  'T9', 'T11',
+  '1C',
+  '1D',
+  '1E',
+  '1F',
+  '5A',
+  '5B',
+  '6A',
+  '6B',
+  '7',
+  '7C',
+  '7D',
+  'G21',
+  'G22',
+  'G23',
+  'G24',
+  'T1',
+  'T2',
+  'T3',
+  'T4',
+  'T4a',
+  'T7',
+  'T8',
+  'T9',
+  'T11',
 ];
 
 const List<String> fieldKeys = [
-  'G1', 'G2', 'G3', 'G10', 'G11', '1A', '1B',
-  'W1', 'W2', 'W3', 'W4', 'W5',
+  'G1',
+  'G2',
+  'G3',
+  'G10',
+  'G11',
+  '1A',
+  '1B',
+  'W1',
+  'W2',
+  'W3',
+  'W4',
+  'W5',
   ...extraFields,
-  '8A', '8B', '9',
+  '8A',
+  '8B',
+  '9',
 ];
 
-const List<String> payableKeys = ['1A', 'W5', '5A', '6A', '7', '1C', '1E', '7C'];
+const List<String> payableKeys = [
+  '1A',
+  'W5',
+  '5A',
+  '6A',
+  '7',
+  '1C',
+  '1E',
+  '7C',
+];
 const List<String> receivableKeys = ['1B', '5B', '6B', '1D', '1F', '7D'];
 
 const Map<String, String> basLabels = {
@@ -98,17 +135,42 @@ class BasGroup {
 const List<BasGroup> basGroups = [
   BasGroup('Sales', 'What you sold this quarter', ['G1', 'G2', 'G3', '1A']),
   BasGroup('Purchases', 'What you bought, and the GST', ['G10', 'G11', '1B']),
-  BasGroup('PAYG withholding', 'Wages and amounts withheld', ['W1', 'W2', 'W3', 'W4', 'W5', '5A']),
+  BasGroup('PAYG withholding', 'Wages and amounts withheld', [
+    'W1',
+    'W2',
+    'W3',
+    'W4',
+    'W5',
+    '5A',
+  ]),
 ];
 
 const List<String> otherLabelKeys = [
-  '1C', '1D', '1E', '1F', '6A', '6B', '7', '7C', '7D', '5B',
+  '1C',
+  '1D',
+  '1E',
+  '1F',
+  '6A',
+  '6B',
+  '7',
+  '7C',
+  '7D',
+  '5B',
 ];
 
-
 const List<String> _monthNames = [
-  'jan', 'feb', 'mar', 'apr', 'may', 'jun',
-  'jul', 'aug', 'sep', 'oct', 'nov', 'dec',
+  'jan',
+  'feb',
+  'mar',
+  'apr',
+  'may',
+  'jun',
+  'jul',
+  'aug',
+  'sep',
+  'oct',
+  'nov',
+  'dec',
 ];
 
 /// Parses ISO and common Australian date formats. Returns null if unparseable.
@@ -153,7 +215,9 @@ DateTime? parseLooseDate(Object? value) {
   }
   final named = RegExp(r'^(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})$').firstMatch(s);
   if (named != null) {
-    final month = _monthNames.indexOf(named.group(2)!.toLowerCase().substring(0, 3));
+    final month = _monthNames.indexOf(
+      named.group(2)!.toLowerCase().substring(0, 3),
+    );
     if (month >= 0) {
       return _validDate(
         int.parse(named.group(3)!),
@@ -221,8 +285,7 @@ double _opt(List<Map<String, Object?>> extras, int quarter, String label) {
   return 0;
 }
 
-Map<String, double> _emptyFields() =>
-    {for (final key in fieldKeys) key: 0.0};
+Map<String, double> _emptyFields() => {for (final key in fieldKeys) key: 0.0};
 
 Map<String, double> _computeQuarter({
   required List<Map<String, Object?>> income,
@@ -240,7 +303,8 @@ Map<String, double> _computeQuarter({
     final amount = _f(row['amount']);
     final gst = _f(row['gst']);
     final type = (row['income_type'] ?? '').toString().toLowerCase();
-    final noGst = type.contains('gst-free') ||
+    final noGst =
+        type.contains('gst-free') ||
         type.contains('gst free') ||
         type.contains('export');
     out['G1'] = out['G1']! + amount;
@@ -260,12 +324,14 @@ Map<String, double> _computeQuarter({
     final businessCost = _f(row['business_amount'], amount * use);
     final gst = _f(row['gst']) * use;
     final type = (row['expense_type'] ?? '').toString().toLowerCase();
-    final isCapital = type.contains('capital') &&
+    final isCapital =
+        type.contains('capital') &&
         !type.contains('non-capital') &&
         !type.contains('non capital');
     // GST-free and input-taxed purchases carry no GST credit and are left out
     // of G11 (the ATO asks for purchases that include GST).
-    final noGstCredit = type.contains('gst-free') ||
+    final noGstCredit =
+        type.contains('gst-free') ||
         type.contains('gst free') ||
         type.contains('input-taxed') ||
         type.contains('input taxed');
@@ -456,13 +522,16 @@ List<String> dataWarnings({
       if (kind == 'expenses' && _f(row['business_use'], 100.0) == 0) {
         out.add('expenses row $id: 0% business use');
       }
-      if (kind == 'income' && (row['income_category'] ?? '').toString().trim().isEmpty) {
+      if (kind == 'income' &&
+          (row['income_category'] ?? '').toString().trim().isEmpty) {
         out.add('income row $id: missing category');
       }
-      if (kind == 'expenses' && (row['expense_category'] ?? '').toString().trim().isEmpty) {
+      if (kind == 'expenses' &&
+          (row['expense_category'] ?? '').toString().trim().isEmpty) {
         out.add('expenses row $id: missing category');
       }
-      if (kind == 'wages' && (row['employee'] ?? '').toString().trim().isEmpty) {
+      if (kind == 'wages' &&
+          (row['employee'] ?? '').toString().trim().isEmpty) {
         out.add('wages row $id: missing employee');
       }
     }
@@ -497,4 +566,65 @@ Map<String, double> optionValues(
   final total = wages.fold(0.0, (sum, row) => sum + _f(row['wage']));
   if (wages.isEmpty || total == 0) return null;
   return (amount: roundCents(total * rate), rate: rate);
+}
+
+const List<String> monthNames = [
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+];
+
+/// GST and PAYG figures for one calendar month of the financial year.
+typedef MonthFigures = ({String name, Map<String, double> values});
+
+/// GST and PAYG figures for each month of the financial year, July first.
+///
+/// Each month uses the quarter rules, but only rows dated in that calendar
+/// month count. The quarterly extras (W4, 5A, the GST option) are left out.
+List<MonthFigures> monthlyBas({
+  List<Map<String, Object?>> income = const [],
+  List<Map<String, Object?>> expenses = const [],
+  List<Map<String, Object?>> wages = const [],
+  required int fyEnd,
+}) {
+  List<Map<String, Object?>> inMonth(
+    List<Map<String, Object?>> rows,
+    int year,
+    int month,
+  ) => [
+    for (final row in rows)
+      if (_isInMonth(row['entry_date'], year, month)) row,
+  ];
+
+  final out = <MonthFigures>[];
+  for (var i = 0; i < monthNames.length; i++) {
+    final month = (6 + i) % 12 + 1; // 7..12, then 1..6
+    final year = month >= 7 ? fyEnd - 1 : fyEnd;
+    final quarter = quarterOf(DateTime(year, month), fyEnd) ?? 1;
+    out.add((
+      name: monthNames[i],
+      values: computeBas(
+        income: inMonth(income, year, month),
+        expenses: inMonth(expenses, year, month),
+        wages: inMonth(wages, year, month),
+        fyEnd: fyEnd,
+        quarter: quarter,
+      ),
+    ));
+  }
+  return out;
+}
+
+bool _isInMonth(Object? date, int year, int month) {
+  final parsed = parseLooseDate(date);
+  return parsed != null && parsed.year == year && parsed.month == month;
 }

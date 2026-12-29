@@ -6,10 +6,25 @@ import 'money.dart';
 import 'rules.dart';
 
 const List<String> reportMonths = [
-  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec', 'Jan', 'Feb', 'Mar',
-  'Apr', 'May', 'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
 ];
-const List<String> reportQuarters = ['Jul–Sep', 'Oct–Dec', 'Jan–Mar', 'Apr–Jun'];
+const List<String> reportQuarters = [
+  'Jul–Sep',
+  'Oct–Dec',
+  'Jan–Mar',
+  'Apr–Jun',
+];
 
 enum ReportKind { income, expenses, wages, superannuation, profitLoss }
 
@@ -19,20 +34,20 @@ enum ReportMode { inclusive, exclusive, gstOnly }
 
 extension ReportKindLabel on ReportKind {
   String get label => switch (this) {
-        ReportKind.income => 'Income',
-        ReportKind.expenses => 'Expenses',
-        ReportKind.wages => 'Wages',
-        ReportKind.superannuation => 'Super',
-        ReportKind.profitLoss => 'P&L',
-      };
+    ReportKind.income => 'Income',
+    ReportKind.expenses => 'Expenses',
+    ReportKind.wages => 'Wages',
+    ReportKind.superannuation => 'Super',
+    ReportKind.profitLoss => 'P&L',
+  };
 
   String get longLabel => switch (this) {
-        ReportKind.income => 'Income categories',
-        ReportKind.expenses => 'Expense categories',
-        ReportKind.wages => 'Employee wages',
-        ReportKind.superannuation => 'Employee super',
-        ReportKind.profitLoss => 'Profit & loss',
-      };
+    ReportKind.income => 'Income categories',
+    ReportKind.expenses => 'Expense categories',
+    ReportKind.wages => 'Employee wages',
+    ReportKind.superannuation => 'Employee super',
+    ReportKind.profitLoss => 'Profit & loss',
+  };
 }
 
 class ReportResult {
@@ -106,7 +121,9 @@ int? _bucket(Object? date, int fyEnd, ReportPeriod period) {
 }
 
 List<String> _categoryNames(
-    List<Map<String, Object?>> categories, String type) {
+  List<Map<String, Object?>> categories,
+  String type,
+) {
   final out = <String>[];
   for (final c in categories) {
     if ((c['category_type'] ?? '').toString().toUpperCase() != type) continue;
@@ -117,7 +134,9 @@ List<String> _categoryNames(
 }
 
 List<String> _employeeNames(
-    List<Map<String, Object?>> categories, List<Map<String, Object?>> wages) {
+  List<Map<String, Object?>> categories,
+  List<Map<String, Object?>> wages,
+) {
   final out = _categoryNames(categories, 'EMPLOYEE');
   for (final row in wages) {
     final name = (row['employee'] ?? '').toString();
@@ -240,9 +259,7 @@ ReportResult buildReport({
       for (var i = 0; i < n; i++)
         expNames.fold(0.0, (sum, name) => sum + (expGrid[name]?[i] ?? 0)),
     ];
-    final net = [
-      for (var i = 0; i < n; i++) totalIncome[i] - totalExpenses[i],
-    ];
+    final net = [for (var i = 0; i < n; i++) totalIncome[i] - totalExpenses[i]];
     final rows = <List<String>>[];
     final bold = <int>{};
     void blankLine() => rows.add(List<String>.filled(n + 1, ''));
@@ -353,25 +370,44 @@ enum TableFormat {
 }
 
 const List<String> _incomeHead = [
-  'Date', 'Category', 'Income with GST', 'GST-Free Income', 'Export Income',
-  'Income Total', 'Income Net', 'GST Received', 'Notes',
+  'Date',
+  'Category',
+  'Income with GST',
+  'GST-Free Income',
+  'Export Income',
+  'Income Total',
+  'Income Net',
+  'GST Received',
+  'Notes',
 ];
 const List<String> _expenseHead = [
-  'Date', 'Category', 'Non-Capital', 'Capital', '% Use',
-  'Business Cost', 'Net GST', 'GST Paid', 'Notes',
+  'Date',
+  'Category',
+  'Non-Capital',
+  'Capital',
+  '% Use',
+  'Business Cost',
+  'Net GST',
+  'GST Paid',
+  'Notes',
 ];
 const List<String> _wagesHead = [
-  'Date', 'Employee', 'Wage', 'Withheld Type', 'Withheld',
-  'Superannuation', 'Notes',
+  'Date',
+  'Employee',
+  'Wage',
+  'Withheld Type',
+  'Withheld',
+  'Superannuation',
+  'Notes',
 ];
 
 /// Column headers of a Records list (`income`, `expenses` or `wages`).
 List<String> recordsHead(String kind) => switch (kind) {
-      'income' => _incomeHead,
-      'expenses' => _expenseHead,
-      'wages' => _wagesHead,
-      _ => throw ArgumentError('unknown records kind $kind'),
-    };
+  'income' => _incomeHead,
+  'expenses' => _expenseHead,
+  'wages' => _wagesHead,
+  _ => throw ArgumentError('unknown records kind $kind'),
+};
 
 /// The cells of one Records row, in [recordsHead] order. The PDF, CSV and TSV
 /// all draw from this, so the three always show the same figures.
@@ -385,7 +421,8 @@ List<Object?> recordCells(String kind, Map<String, Object?> r) {
         r['income_category'] ?? '',
         roundCents(type.contains('with gst') ? amount : 0),
         roundCents(
-            type.contains('gst-free') || type.contains('gst free') ? amount : 0),
+          type.contains('gst-free') || type.contains('gst free') ? amount : 0,
+        ),
         roundCents(type.contains('export') ? amount : 0),
         roundCents(amount),
         roundCents(asDouble(r['nett_gst'])),
@@ -395,7 +432,8 @@ List<Object?> recordCells(String kind, Map<String, Object?> r) {
     case 'expenses':
       final type = (r['expense_type'] ?? '').toString().toLowerCase();
       final amount = asDouble(r['amount']);
-      final isCapital = type.contains('capital') &&
+      final isCapital =
+          type.contains('capital') &&
           !type.contains('non-capital') &&
           !type.contains('non capital');
       return [
@@ -521,7 +559,8 @@ List<Map<String, Object?>> filterRecordRows({
 
 String _csvCell(Object? value) {
   final text = value?.toString() ?? '';
-  final needsQuotes = text.contains(',') ||
+  final needsQuotes =
+      text.contains(',') ||
       text.contains('"') ||
       text.contains('\n') ||
       text.contains('\r');
@@ -530,19 +569,20 @@ String _csvCell(Object? value) {
 
 /// TSV keeps one record per line, so tabs and line breaks inside a cell become
 /// spaces (the same rule the desktop app uses) and cells are never quoted.
-String _tsvCell(Object? value) => (value?.toString() ?? '')
-    .replaceAll(RegExp(r'[\t\r\n]+'), ' ')
-    .trim();
+String _tsvCell(Object? value) =>
+    (value?.toString() ?? '').replaceAll(RegExp(r'[\t\r\n]+'), ' ').trim();
 
 /// Delimited text for a header row and data rows, one record per line.
 String delimitedText(
-    List<String> head, List<List<Object?>> rows, TableFormat format) {
+  List<String> head,
+  List<List<Object?>> rows,
+  TableFormat format,
+) {
   String cell(Object? value) => switch (format) {
-        TableFormat.csv => _csvCell(value),
-        TableFormat.tsv => _tsvCell(value),
-      };
-  final buffer = StringBuffer()
-    ..writeln(head.map(cell).join(format.delimiter));
+    TableFormat.csv => _csvCell(value),
+    TableFormat.tsv => _tsvCell(value),
+  };
+  final buffer = StringBuffer()..writeln(head.map(cell).join(format.delimiter));
   for (final row in rows) {
     buffer.writeln(row.map(cell).join(format.delimiter));
   }
@@ -552,9 +592,13 @@ String delimitedText(
 /// A Records list as CSV or TSV. Pass the rows exactly as the Records tab
 /// shows them (see [filterRecordRows]).
 String recordsTable(
-    String kind, List<Map<String, Object?>> rows, TableFormat format) {
-  return delimitedText(
-      recordsHead(kind), [for (final r in rows) recordCells(kind, r)], format);
+  String kind,
+  List<Map<String, Object?>> rows,
+  TableFormat format,
+) {
+  return delimitedText(recordsHead(kind), [
+    for (final r in rows) recordCells(kind, r),
+  ], format);
 }
 
 /// A Reports table as CSV or TSV, exactly as it is on screen.
@@ -595,9 +639,29 @@ String basSummaryText({
   if (abn.trim().isNotEmpty) buffer.writeln('ABN ${abn.trim()}');
   buffer.writeln();
   for (final key in const [
-    'G1', 'G2', 'G3', 'G10', 'G11', '1A', '1B',
-    'W1', 'W2', 'W3', 'W4', 'W5',
-    '5A', '5B', '6A', '6B', '7', '1C', '1D', '1E', '1F', '7C', '7D',
+    'G1',
+    'G2',
+    'G3',
+    'G10',
+    'G11',
+    '1A',
+    '1B',
+    'W1',
+    'W2',
+    'W3',
+    'W4',
+    'W5',
+    '5A',
+    '5B',
+    '6A',
+    '6B',
+    '7',
+    '1C',
+    '1D',
+    '1E',
+    '1F',
+    '7C',
+    '7D',
   ]) {
     final value = values[key] ?? 0;
     if (value.abs() > 0.00001) {
@@ -611,8 +675,10 @@ String basSummaryText({
     ..writeln('9 Payment or refund: ${money(values['9'] ?? 0)}');
   buffer
     ..writeln()
-    ..writeln('Calculated on your phone from your own .qbs data and the ATO '
-        'rate table. Not tax advice — check every figure against the ATO '
-        'before lodging.');
+    ..writeln(
+      'Calculated on your phone from your own .qbs data and the ATO '
+      'rate table. Not tax advice — check every figure against the ATO '
+      'before lodging.',
+    );
   return buffer.toString();
 }

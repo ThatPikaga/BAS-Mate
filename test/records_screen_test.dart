@@ -292,7 +292,10 @@ void main() {
         .trim()
         .split('\n');
     expect(tsv.first.split('\t'), reports.recordsHead('income'));
-    expect(tsv.last.split('\t'), hasLength(reports.recordsHead('income').length));
+    expect(
+      tsv.last.split('\t'),
+      hasLength(reports.recordsHead('income').length),
+    );
     expect(tsv.last, contains('Workshop'));
   });
 

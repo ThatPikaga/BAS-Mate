@@ -50,8 +50,8 @@ void main() {
   testWidgets('BAS, records and reports render on a phone', (tester) async {
     await pumpApp(tester, const Size(393, 851));
 
-    expect(find.text('Payment or refund (9)'), findsOneWidget);
-    expect(find.text('Sales'), findsWidgets);
+    expect(find.text('Payment or refund?'), findsOneWidget);
+    expect(find.text('GST'), findsWidgets);
 
     // Records tab.
     await tester.tap(find.byIcon(Icons.list_alt_outlined));
@@ -73,13 +73,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('NET'), findsWidgets);
 
-    // Calculator tab.
-    await tester.tap(find.byIcon(Icons.calculate_outlined));
-    await tester.pumpAndSettle();
-    expect(find.text('BAS calculator'), findsOneWidget);
-    await tester.tap(find.byIcon(Icons.download_outlined));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('Loaded'), findsWidgets);
+    // There is no Calculator tab any more.
+    expect(find.byIcon(Icons.calculate_outlined), findsNothing);
 
     // Settings tab and light theme.
     await tester.tap(find.byIcon(Icons.settings_outlined));
@@ -92,7 +87,7 @@ void main() {
 
   testWidgets('renders on a narrow 360dp phone', (tester) async {
     await pumpApp(tester, const Size(360, 780));
-    expect(find.text('Payment or refund (9)'), findsOneWidget);
+    expect(find.text('Payment or refund?'), findsOneWidget);
     await tester.tap(find.byIcon(Icons.list_alt_outlined));
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.insights_outlined));

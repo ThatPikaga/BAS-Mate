@@ -116,23 +116,26 @@ void main() {
     expect(theme.cardTheme.elevation, 0);
   });
 
-  test('legacy layout and uiStyle values are ignored and dropped on save', () async {
-    final fs = MemoryFs();
-    final legacyPaths = AppPaths(fs)..ensureDirs();
-    fs.writeString(
-      legacyPaths.configFile,
-      '{"themeMode":"dark","layout":"sunset","uiStyle":"sharp","tutorialSeen":true}',
-    );
-    final loaded = await AppConfig.load(legacyPaths);
-    expect(loaded.themeMode, 'dark');
-    expect(loaded.tutorialSeen, isTrue);
+  test(
+    'legacy layout and uiStyle values are ignored and dropped on save',
+    () async {
+      final fs = MemoryFs();
+      final legacyPaths = AppPaths(fs)..ensureDirs();
+      fs.writeString(
+        legacyPaths.configFile,
+        '{"themeMode":"dark","layout":"sunset","uiStyle":"sharp","tutorialSeen":true}',
+      );
+      final loaded = await AppConfig.load(legacyPaths);
+      expect(loaded.themeMode, 'dark');
+      expect(loaded.tutorialSeen, isTrue);
 
-    await loaded.save(legacyPaths);
-    final raw = fs.readString(legacyPaths.configFile);
-    expect(raw.contains('"layout"'), isFalse);
-    expect(raw.contains('"uiStyle"'), isFalse);
-    expect(raw.contains('"themeMode": "dark"'), isTrue);
-  });
+      await loaded.save(legacyPaths);
+      final raw = fs.readString(legacyPaths.configFile);
+      expect(raw.contains('"layout"'), isFalse);
+      expect(raw.contains('"uiStyle"'), isFalse);
+      expect(raw.contains('"themeMode": "dark"'), isTrue);
+    },
+  );
 
   testWidgets('sound toggle persists in config', (tester) async {
     await pumpApp(tester, const Size(430, 900));
@@ -238,12 +241,7 @@ void main() {
     expect(find.byTooltip('Categories'), findsOneWidget);
     expect(find.byType(FloatingActionButton), findsOneWidget);
 
-    // Calculator: the duplicate Copy summary menu item is gone; Clear remains.
-    await tester.tap(find.byIcon(Icons.calculate_outlined));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.more_horiz));
-    await tester.pumpAndSettle();
-    expect(find.text('Copy summary'), findsNothing);
-    expect(find.text('Clear all fields'), findsOneWidget);
+    // The Calculator tab is gone.
+    expect(find.byIcon(Icons.calculate_outlined), findsNothing);
   });
 }
