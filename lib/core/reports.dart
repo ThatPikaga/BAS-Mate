@@ -394,12 +394,45 @@ const List<String> _expenseHead = [
 const List<String> _wagesHead = [
   'Date',
   'Employee',
-  'Wage',
-  'Withheld Type',
-  'Withheld',
+  'Total Wages',
+  'PAYG Tax Withheld',
+  'Withheld No ABN',
+  'Withheld Other',
+  'Total Amount Withheld',
   'Superannuation',
   'Notes',
 ];
+
+/// A wage row's withholding split by BAS bucket: PAYG (W2), Withheld No ABN
+/// (W4) and Withheld Other (W3, including legacy "Other Amounts Withheld").
+/// The three add up to the row's withheld amount.
+({double payg, double noAbn, double other}) wageWithholdingSplit(
+  Map<String, Object?> row,
+) {
+  final withheld = roundCents(asDouble(row['withheld']));
+  final bucket = withheldBucket(row['withheld_type']);
+  return (
+    payg: bucket == 'W2' ? withheld : 0.0,
+    noAbn: bucket == 'W4' ? withheld : 0.0,
+    other: bucket == 'W3' ? withheld : 0.0,
+  );
+}
+
+/// A money value of a Records row. The wage keys 'payg', 'no_abn' and 'other'
+/// read the split of 'withheld' from [wageWithholdingSplit]; every other key
+/// is the stored value.
+double recordMoney(Map<String, Object?> row, String key) {
+  switch (key) {
+    case 'payg':
+      return wageWithholdingSplit(row).payg;
+    case 'no_abn':
+      return wageWithholdingSplit(row).noAbn;
+    case 'other':
+      return wageWithholdingSplit(row).other;
+    default:
+      return asDouble(row[key]);
+  }
+}
 
 /// Column headers of a Records list (`income`, `expenses` or `wages`).
 List<String> recordsHead(String kind) => switch (kind) {
@@ -448,12 +481,15 @@ List<Object?> recordCells(String kind, Map<String, Object?> r) {
         r['notes'] ?? '',
       ];
     case 'wages':
+      final split = wageWithholdingSplit(r);
       return [
         r['entry_date'] ?? '',
         r['employee'] ?? '',
         roundCents(asDouble(r['wage'])),
-        r['withheld_type'] ?? '',
-        roundCents(asDouble(r['withheld'])),
+        roundCents(split.payg),
+        roundCents(split.noAbn),
+        roundCents(split.other),
+        roundCents(split.payg + split.noAbn + split.other),
         roundCents(asDouble(r['superannuation'])),
         r['notes'] ?? '',
       ];

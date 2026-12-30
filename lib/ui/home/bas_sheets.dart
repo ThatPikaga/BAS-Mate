@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/bas.dart' as bas;
 import '../../core/money.dart';
-import '../../core/reports.dart';
+import '../../data/qbs_database.dart' show Worksheet;
 import '../../data/app_controller.dart';
 import '../exporters.dart';
 import '../theme/app_theme.dart';
@@ -332,23 +332,48 @@ class _PaygSettingsState extends State<_PaygSettings> {
   }
 }
 
-class _MonthlySummary extends StatelessWidget {
+/// Shown above the monthly cards. These figures are not part of the BAS.
+const String monthlyNote =
+    'IMPORTANT: The main BAS sheet only does quarterly Activity Statements. '
+    'This monthly view is for the small group of businesses that report GST '
+    'and/or PAYG withholding monthly. These monthly figures are not part of '
+    'the quarterly BAS. If you use them, add them to your own BAS manually.';
+
+class _MonthlySummary extends StatefulWidget {
   final AppController controller;
 
   const _MonthlySummary({required this.controller});
 
-  static const _keys = ['G1', '1A', '1B', 'W1', 'W5'];
-  static const _headers = [
-    'Month',
-    'G1 Total sales',
-    '1A GST on sales',
-    '1B GST on purchases',
-    'W1 Wages',
-    'W5 Withheld',
+  @override
+  State<_MonthlySummary> createState() => _MonthlySummaryState();
+}
+
+class _MonthlySummaryState extends State<_MonthlySummary> {
+  /// Index into [bas.monthFullNames]: 0 is July, 11 is June.
+  int _month = 0;
+
+  static const _gstRows = [
+    ('G1', 'Total sales'),
+    ('', 'Does G1 include GST?'),
+    ('G2', 'Export sales'),
+    ('G3', 'Other GST-free sales'),
+    ('G10', 'Capital purchases'),
+    ('G11', 'Non-capital purchases'),
+    ('1A', 'GST on sales'),
+    ('1B', 'GST on purchases'),
+  ];
+
+  static const _paygRows = [
+    ('W1', 'Total wages and salary'),
+    ('W2', 'Amount withheld from W1'),
+    ('W4', 'Withheld, no ABN quoted'),
+    ('W3', 'Other amounts withheld'),
+    ('W5', 'Total withheld (W2+W4+W3)'),
   ];
 
   @override
   Widget build(BuildContext context) {
+    final controller = widget.controller;
     final ws = controller.worksheet!;
     final months = bas.monthlyBas(
       income: controller.income,
@@ -356,72 +381,55 @@ class _MonthlySummary extends StatelessWidget {
       wages: controller.wages,
       fyEnd: ws.taxYear,
     );
-    final annual = bas.computeBas(
-      income: controller.income,
-      expenses: controller.expenses,
-      wages: controller.wages,
-      extras: controller.extras,
-      fyEnd: ws.taxYear,
-    );
-    final rows = <List<String>>[
-      for (final month in months)
-        [month.name, for (final key in _keys) money(month.values[key] ?? 0)],
-      ['Year', for (final key in _keys) money(annual[key] ?? 0)],
+    final values = months[_month].values;
+    final full = bas.monthFullNames[_month];
+
+    List<(String, String, String)> rows(
+      List<(String, String)> spec,
+    ) => [
+      for (final (code, label) in spec)
+        (
+          code,
+          label,
+          code.isEmpty ? 'No' : money(values[code] ?? 0),
+        ),
     ];
-    final report = ReportResult(
-      title: 'Monthly GST and PAYG summary',
-      subtitle: 'FY ${ws.fy}',
-      headers: _headers,
-      rows: rows,
-      boldRows: {rows.length - 1},
-    );
 
     return SheetBody(
       children: [
         SheetHeader(
-          'Monthly summary',
+          'Monthly',
           subtitle: 'FY ${ws.fy} · GST and PAYG by month',
         ),
-        Text(
-          'Monthly figures are a guide for businesses that report monthly. '
-          'They are not part of the quarterly BAS and are not sent anywhere.',
-          style: context.text.bodySmall!.copyWith(
-            color: context.tint.warningFg,
-            fontSize: 11.5,
+        _monthBar(context, ws),
+        const SizedBox(height: 12),
+        SectionCard(
+          color: context.tint.warningBg,
+          padding: const EdgeInsets.all(13),
+          child: Text(
+            monthlyNote,
+            key: const Key('monthly-note'),
+            style: context.text.bodySmall!.copyWith(
+              color: context.tint.warningFg,
+              fontSize: 11.5,
+            ),
           ),
         ),
+        const SizedBox(height: 12),
+        _MonthCard(
+          key: ValueKey('monthly-gst-$_month'),
+          title: 'GST Summary for $full',
+          background: context.tint.income,
+          head: context.tint.incomeHead,
+          rows: rows(_gstRows),
+        ),
         const SizedBox(height: 10),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: DataTable(
-            key: const Key('monthly-table'),
-            columnSpacing: 18,
-            headingRowHeight: 44,
-            dataRowMinHeight: 34,
-            dataRowMaxHeight: 34,
-            columns: [
-              for (var i = 0; i < _headers.length; i++)
-                DataColumn(label: Text(_headers[i]), numeric: i > 0),
-            ],
-            rows: [
-              for (var r = 0; r < rows.length; r++)
-                DataRow(
-                  cells: [
-                    for (final cell in rows[r])
-                      DataCell(
-                        Text(
-                          cell,
-                          style: TextStyle(
-                            fontWeight: r == rows.length - 1
-                                ? FontWeight.w800
-                                : FontWeight.w500,
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-            ],
-          ),
+        _MonthCard(
+          key: ValueKey('monthly-payg-$_month'),
+          title: 'PAYG Withholding for $full',
+          background: context.tint.wages,
+          head: context.tint.wagesHead,
+          rows: rows(_paygRows),
         ),
         const SizedBox(height: 14),
         Row(
@@ -431,15 +439,16 @@ class _MonthlySummary extends StatelessWidget {
                 key: const Key('monthly-share-pdf'),
                 onPressed: () => guardAction(
                   context,
-                  () => shareReportPdfFile(controller, report),
+                  () => shareMonthlyPdf(controller, _month),
                 ),
                 icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
-                label: const Text('Share PDF'),
+                label: const Text('Export PDF'),
               ),
             ),
             const SizedBox(width: 10),
             Expanded(
               child: FilledButton(
+                key: const Key('monthly-done'),
                 onPressed: () => Navigator.of(context).pop(),
                 child: const Text('Done'),
               ),
@@ -447,6 +456,127 @@ class _MonthlySummary extends StatelessWidget {
           ],
         ),
       ],
+    );
+  }
+
+  /// July to June. The first six months sit under the earlier calendar year.
+  Widget _monthBar(BuildContext context, Worksheet ws) {
+    final firstYear = ws.taxYear - 1;
+    Widget month(int i) {
+      final year = i < 6 ? firstYear : ws.taxYear;
+      return Padding(
+        padding: const EdgeInsets.only(right: 5),
+        child: Tooltip(
+          message: '${bas.monthFullNames[i]} $year',
+          child: ChoiceChip(
+            key: Key('monthly-month-$i'),
+            label: Text(bas.monthNames[i]),
+            selected: _month == i,
+            onSelected: (_) => setState(() => _month = i),
+            labelStyle: context.text.bodySmall!.copyWith(
+              fontSize: 12,
+              fontWeight: _month == i ? FontWeight.w800 : FontWeight.w500,
+              color: _month == i
+                  ? context.scheme.onPrimary
+                  : context.scheme.onSurface,
+            ),
+            selectedColor: context.scheme.primary,
+            backgroundColor: context.tint.sunken,
+            side: BorderSide.none,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(10),
+            ),
+          ),
+        ),
+      );
+    }
+
+    final yearStyle = context.text.labelMedium!.copyWith(
+      fontWeight: FontWeight.w800,
+      color: context.scheme.onSurfaceVariant,
+    );
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          Text('$firstYear', style: yearStyle),
+          const SizedBox(width: 8),
+          for (var i = 0; i < 6; i++) month(i),
+          const SizedBox(width: 6),
+          for (var i = 6; i < 12; i++) month(i),
+          const SizedBox(width: 8),
+          Text('${ws.taxYear}', style: yearStyle),
+        ],
+      ),
+    );
+  }
+}
+
+/// A read-only card of monthly figures: label, ATO code and value.
+class _MonthCard extends StatelessWidget {
+  final String title;
+  final Color background;
+  final Color head;
+  final List<(String, String, String)> rows;
+
+  const _MonthCard({
+    super.key,
+    required this.title,
+    required this.background,
+    required this.head,
+    required this.rows,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return SectionCard(
+      color: background,
+      borderColor: head,
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            title,
+            style: context.text.titleMedium!.copyWith(fontSize: 14),
+          ),
+          const SizedBox(height: 6),
+          for (final (code, label, value) in rows)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 5),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      label,
+                      style: context.text.bodySmall!.copyWith(fontSize: 12),
+                    ),
+                  ),
+                  SizedBox(
+                    width: 34,
+                    child: Text(
+                      code,
+                      style: context.text.labelSmall!.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                  SizedBox(
+                    width: 104,
+                    child: Text(
+                      value,
+                      textAlign: TextAlign.right,
+                      style: context.text.bodyMedium!.copyWith(
+                        fontWeight: FontWeight.w700,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

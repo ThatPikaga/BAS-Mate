@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:bas_mate/app.dart';
+import 'package:bas_mate/core/bas.dart' as bas;
 import 'package:bas_mate/data/app_controller.dart';
 import 'package:bas_mate/data/app_paths.dart';
 import 'package:bas_mate/data/demo_data.dart';
@@ -67,22 +68,178 @@ void main() {
     expect(controller.isAnnual, isTrue);
   });
 
-  testWidgets('the Monthly chip opens the read-only monthly summary', (
+  testWidgets('the Monthly chip opens July to June tabs and two cards', (
     tester,
   ) async {
     await pumpApp(tester);
 
     await tester.tap(find.text('Monthly'));
     await tester.pumpAndSettle();
-    expect(find.text('Monthly summary'), findsOneWidget);
-    expect(find.byKey(const Key('monthly-table')), findsOneWidget);
+    expect(find.byKey(const Key('monthly-note')), findsOneWidget);
+    expect(find.text('GST Summary for July'), findsOneWidget);
+    expect(find.text('PAYG Withholding for July'), findsOneWidget);
     expect(find.byKey(const Key('monthly-share-pdf')), findsOneWidget);
+    for (var i = 0; i < 12; i++) {
+      expect(find.byKey(Key('monthly-month-$i')), findsOneWidget);
+    }
 
-    await tester.ensureVisible(find.text('Done'));
+    await tester.tap(find.byKey(const Key('monthly-month-1')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Done'));
+    expect(find.text('GST Summary for August'), findsOneWidget);
+    expect(find.text('PAYG Withholding for August'), findsOneWidget);
+
+    await tester.ensureVisible(find.byKey(const Key('monthly-done')));
     await tester.pumpAndSettle();
-    expect(find.text('Monthly summary'), findsNothing);
+    await tester.tap(find.byKey(const Key('monthly-done')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('monthly-done')), findsNothing);
+  });
+
+  testWidgets(
+    'My BAS Form saves to the worksheet and hides unused fields',
+    (tester) async {
+    await pumpApp(tester);
+    controller.setQuarter(1);
+    await tester.pumpAndSettle();
+    expect(bas.formFor(controller.extras), bas.defaultForm);
+    expect(find.text('Total wages and salary'), findsOneWidget);
+
+    await tester.ensureVisible(find.byKey(const Key('bas-form-picker')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('bas-form-picker')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Simpler BAS').last);
+    await tester.pumpAndSettle();
+
+    expect(bas.formFor(controller.extras), 'simpler');
+    expect(controller.extraValue(bas.formLabel, 0), 1);
+    expect(find.text('Total wages and salary'), findsNothing);
+    expect(find.text('Withheld, no ABN quoted'), findsNothing);
+    expect(find.text('Wine equalisation tax'), findsNothing);
+    expect(find.text('GST on sales'), findsOneWidget);
+
+    // The choice lives in the worksheet's extras, so the saved file keeps it.
+    expect(
+      controller.database!.extraAmount(controller.worksheet!, bas.formLabel, 0),
+      1,
+    );
+  });
+
+  testWidgets('hidden amounts still count, and a note lists them', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    controller.setQuarter(1);
+    controller.saveExtras(1, {'1C': 30.0});
+    controller.saveExtras(0, {bas.formLabel: 1.0});
+    await tester.pumpAndSettle();
+
+    expect(controller.basValues['8A'], greaterThan(0));
+    expect(find.byKey(const Key('bas-form-hidden')), findsOneWidget);
+    expect(find.textContaining('1C \$30.00'), findsOneWidget);
+  });
+
+  testWidgets('the GST option labels match the desktop', (tester) async {
+    await pumpApp(tester);
+    controller.setQuarter(1);
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.byKey(const Key('gst-option-picker')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('gst-option-picker')));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Option 1: Calculate GST and report quarterly'),
+      findsWidgets,
+    );
+    expect(
+      find.text('Option 2: Calculate GST quarterly, report annually'),
+      findsWidgets,
+    );
+    expect(
+      find.text('Option 3: Pay GST instalment amount quarterly'),
+      findsWidgets,
+    );
+    await tester.tap(
+      find.text('Option 2: Calculate GST quarterly, report annually').last,
+    );
+    await tester.pumpAndSettle();
+
+    expect(controller.extraValue('gst_option', 1), 2);
+    expect(find.text('Total sales'), findsNothing);
+    expect(
+      find.text('Calculate GST quarterly and report annually'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('annual GST report'), findsOneWidget);
+  });
+
+  testWidgets('option 3 saves G21 to G24 for the quarter and drives 1A', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    controller.setQuarter(1);
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.byKey(const Key('gst-option-picker')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('gst-option-picker')));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.text('Option 3: Pay GST instalment amount quarterly').last,
+    );
+    await tester.pumpAndSettle();
+    expect(controller.extraValue('gst_option', 1), 3);
+
+    await tester.ensureVisible(find.byKey(const Key('opt3-g22')));
+    await tester.enterText(find.byKey(const Key('opt3-g22')), '2000');
+    await tester.pumpAndSettle();
+    // Q1 is 25% of the estimated year, and nothing was paid earlier.
+    expect(
+      find.text('Varied amount is worked out from G22: \$500.00'),
+      findsOneWidget,
+    );
+
+    await tester.ensureVisible(find.byKey(const Key('opt3-reason')));
+    await tester.tap(find.byKey(const Key('opt3-reason')));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.text('23 - Significant changes in trading conditions').last,
+    );
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.byKey(const Key('opt3-save')));
+    await tester.tap(find.byKey(const Key('opt3-save')));
+    await tester.pumpAndSettle();
+
+    expect(controller.extraValue('G22', 1), 2000);
+    expect(controller.extraValue('G23', 1), 0);
+    expect(controller.extraValue('G24', 1), 23);
+    expect(controller.basValues['G23'], 500);
+    expect(controller.basValues['1A'], 500);
+    expect(controller.basValues['1B'], 0);
+    expect(find.text('GST instalment'), findsOneWidget);
+  });
+
+  testWidgets('option 3 help explains G23', (tester) async {
+    await pumpApp(tester);
+    controller.saveExtras(1, {'gst_option': 3});
+    controller.setQuarter(1);
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.byKey(const Key('opt3-help')));
+    await tester.tap(find.byKey(const Key('opt3-help')));
+    await tester.pumpAndSettle();
+    expect(find.text('Varied GST instalment (G23)'), findsOneWidget);
+    expect(find.textContaining('For Q4: G23 is 100%'), findsOneWidget);
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('the BAS data health card uses the vaccine icon', (tester) async {
+    await pumpApp(tester);
+    expect(find.byIcon(Icons.vaccines_outlined), findsWidgets);
+    expect(find.byIcon(Icons.monitor_heart_outlined), findsNothing);
   });
 
   testWidgets('PDF, CSV and TSV export buttons are on the BAS screen', (

@@ -158,6 +158,220 @@ const List<String> otherLabelKeys = [
   '5B',
 ];
 
+// ---- withholding (wage rows) ----------------------------------------------
+
+/// Withheld Type choices for a wage entry, as the desktop offers them.
+const List<String> withheldTypes = [
+  'PAYG Tax Withheld',
+  'Withheld No ABN',
+  'Withheld Other',
+];
+const String defaultWithheldType = 'PAYG Tax Withheld';
+
+/// The choice the editor shows for a stored withheld type. Legacy names keep
+/// their BAS figures: "Other Amounts Withheld" and "No withholding" both count
+/// toward W3, as "Withheld Other" does.
+String normaliseWithheldType(Object? value) {
+  final text = (value ?? '').toString().trim();
+  if (text.isEmpty) return defaultWithheldType;
+  if (text == 'Other Amounts Withheld' || text == 'No withholding') {
+    return 'Withheld Other';
+  }
+  return text;
+}
+
+/// BAS withholding bucket for a wage type: W2 (PAYG), W4 (no ABN quoted) or
+/// W3 (everything else, including legacy "Other Amounts Withheld" rows).
+String withheldBucket(Object? withheldType) {
+  final t = (withheldType ?? '').toString().trim().toLowerCase();
+  if (t.contains('payg')) return 'W2';
+  if (t.contains('no abn') || t.contains('no-abn') || t.contains('noabn')) {
+    return 'W4';
+  }
+  return 'W3';
+}
+
+// ---- BAS forms (My BAS Form) ----------------------------------------------
+
+/// Form used when a worksheet has none stored.
+const String defaultForm = 'all';
+
+/// Extras label that stores the chosen form: an index into [formCodes] at
+/// quarter 0, so it never counts toward a quarter or the annual total.
+const String formLabel = 'BAS_FORM';
+
+/// Form codes in picker order. The stored index points into this list.
+const List<String> formCodes = [
+  'all',
+  'simpler',
+  'A',
+  'C',
+  'D',
+  'F',
+  'U',
+  'V',
+  'W',
+  'X',
+];
+
+const Map<String, String> formNames = {
+  'all': 'Show All Options',
+  'simpler': 'Simpler BAS',
+  'A': 'Form A',
+  'C': 'Form C',
+  'D': 'Form D',
+  'F': 'Form F',
+  'U': 'Form U',
+  'V': 'Form V',
+  'W': 'Form W',
+  'X': 'Form X',
+};
+
+/// Field tokens are the codes printed on the form. "4" is PAYG tax withheld
+/// (it repeats W5); "5A" is the PAYG instalment in the amounts-you-owe card.
+const List<String> wageTokens = ['W1', 'W2', 'W4', 'W3', 'W5'];
+const List<String> oweTokens = ['1C', '1E', '4', '5A', '6A', '7', '7C'];
+const List<String> owedTokens = ['1D', '1F', '5B', '6B', '7D'];
+
+/// GST on sales and purchases are on every form.
+const Set<String> alwaysTokens = {'1A', '1B'};
+
+/// Token -> the value it displays (token 4 is PAYG tax withheld, i.e. W5).
+const Map<String, String> tokenValue = {'4': 'W5'};
+
+final Set<String> _allTokens = {...wageTokens, ...oweTokens, ...owedTokens};
+
+final Map<String, Set<String>> formFields = {
+  'all': _allTokens,
+  'simpler': <String>{},
+  'A': {...wageTokens, '4', '5A', '5B', '7'},
+  'C': _allTokens.difference({'7C', '7D'}),
+  'D': <String>{},
+  'F': {...wageTokens, '4'},
+  'U': {...wageTokens, '4', '5A', '5B', '7C', '7D'},
+  'V': _allTokens.difference({'7'}),
+  'W': {'7C', '7D'},
+  'X': {...wageTokens, '4', '7C', '7D'},
+};
+
+/// True when [form] displays the field [token].
+bool formShows(String form, String token) {
+  if (alwaysTokens.contains(token)) return true;
+  return (formFields[form] ?? _allTokens).contains(token);
+}
+
+/// True when [form] shows any wage (W1 to W5) field.
+bool formHasWages(String form) => wageTokens.any((t) => formShows(form, t));
+
+/// A non-zero optional amount that a form hides. It is still counted in totals.
+typedef HiddenAmount = ({String token, double amount});
+
+/// Non-zero optional amounts that [form] hides, for the muted note on screen.
+List<HiddenAmount> hiddenValues(String form, Map<String, double> values) {
+  final out = <HiddenAmount>[];
+  for (final token in [...wageTokens, ...oweTokens, ...owedTokens]) {
+    // 5A always shows in the PAYG card; token 4 repeats W5, which is listed.
+    if (token == '5A' || token == '4' || formShows(form, token)) continue;
+    final amount = values[tokenValue[token] ?? token] ?? 0;
+    if (amount.abs() >= 0.005) out.add((token: token, amount: amount));
+  }
+  return out;
+}
+
+/// The form stored for a worksheet, or [defaultForm].
+String formFor(List<Map<String, Object?>> extras) {
+  for (final row in extras) {
+    if (row['label'] == formLabel && asInt(row['quarter']) == 0) {
+      final index = _f(row['amount']).toInt();
+      if (index >= 0 && index < formCodes.length) return formCodes[index];
+    }
+  }
+  return defaultForm;
+}
+
+// ---- GST reporting options -------------------------------------------------
+
+/// Option labels, exactly as the desktop app shows them.
+const Map<int, String> gstOptionLabels = {
+  1: 'Option 1: Calculate GST and report quarterly',
+  2: 'Option 2: Calculate GST quarterly, report annually',
+  3: 'Option 3: Pay GST instalment amount quarterly',
+};
+
+const String gstOption2Title = 'Calculate GST quarterly and report annually';
+
+const List<String> gstOption2Notes = [
+  'Make sure you tick Option 2 in the GST section of your BAS form.',
+  'In addition to your BAS, you will also need to fill out an annual GST '
+      'report. See the ATO website for further details about reporting for '
+      'Option 2.',
+];
+
+const String option3Help =
+    'The G23 value depends on the BAS quarter\n\n'
+    'For Q1: G23 is 25% of estimated annual GST at G22\n'
+    'For Q2: G23 is 50% of estimated annual GST at G22 less any instalment '
+    'paid in Q1\n'
+    'For Q3: G23 is 75% of estimated annual GST at G22 less any instalments '
+    'paid in Q1 and Q2\n'
+    'For Q4: G23 is 100% of estimated annual GST at G22 less any instalments '
+    'paid in Q1 - Q3';
+
+/// G24, the reason for varying the GST instalment (0 is none).
+const List<(int, String)> reasonCodes = [
+  (22, '22 - Current business structure not continuing'),
+  (23, '23 - Significant changes in trading conditions'),
+  (24, '24 - Internal business restructure'),
+  (25, '25 - Change in legislation or product mix'),
+  (26, '26 - Financial market change'),
+];
+
+/// Share of the estimated annual GST (G22) due by the end of each quarter.
+const Map<int, double> gstPct = {1: 0.25, 2: 0.5, 3: 0.75, 4: 1.0};
+
+/// GST option (1, 2 or 3) stored for a quarter. Unset means option 1.
+int gstOptionFor(List<Map<String, Object?>> extras, int quarter) {
+  final opt = _opt(extras, quarter, 'gst_option').round();
+  return opt == 2 || opt == 3 ? opt : 1;
+}
+
+/// Sorted options in use: the one for [quarter], or all four quarters.
+List<int> gstOptionsUsed(
+  List<Map<String, Object?>> extras, {
+  int? quarter,
+}) {
+  if (quarter != null) return [gstOptionFor(extras, quarter)];
+  return {for (var q = 1; q <= 4; q++) gstOptionFor(extras, q)}.toList()
+    ..sort();
+}
+
+/// Option 3 instalment for a quarter: an explicit G23, else worked out from
+/// G22, else the G21 amount.
+double gstInstalment(List<Map<String, Object?>> extras, int quarter) {
+  final g23 = _opt(extras, quarter, 'G23');
+  if (g23 != 0) return roundCents(g23);
+  if (_opt(extras, quarter, 'G22') != 0) return autoG23(extras, quarter);
+  return roundCents(_opt(extras, quarter, 'G21'));
+}
+
+/// The varied amount for [quarter] worked out from G22: its share of the year
+/// less the option 3 instalments already paid in earlier quarters. Never
+/// negative.
+double autoG23(List<Map<String, Object?>> extras, int quarter) {
+  var paid = 0.0;
+  for (var p = 1; p < quarter; p++) {
+    if (_opt(extras, p, 'gst_option') == 3) paid += gstInstalment(extras, p);
+  }
+  final due = roundCents(gstPct[quarter]! * _opt(extras, quarter, 'G22') - paid);
+  return due < 0 ? 0 : due;
+}
+
+/// True when a PAYG tax instalment option (5A or T-values) is set for a quarter.
+bool paygOptionSet(List<Map<String, Object?>> extras, int quarter) =>
+    ['5A', 'T1', 'T7', 'T8', 'T9', 'T11'].any(
+      (label) => _opt(extras, quarter, label) != 0,
+    );
+
 const List<String> _monthNames = [
   'jan',
   'feb',
@@ -347,13 +561,8 @@ Map<String, double> _computeQuarter({
   for (final row in wages) {
     if (quarterOf(row['entry_date'], fyEnd) != quarter) continue;
     out['W1'] = out['W1']! + _f(row['wage']);
-    final withheld = _f(row['withheld']);
-    final type = (row['withheld_type'] ?? '').toString().toLowerCase();
-    if (type.contains('payg')) {
-      out['W2'] = out['W2']! + withheld;
-    } else {
-      out['W3'] = out['W3']! + withheld;
-    }
+    final bucket = withheldBucket(row['withheld_type']);
+    out[bucket] = out[bucket]! + _f(row['withheld']);
   }
 
   // ---- extras for this quarter ----
@@ -393,12 +602,15 @@ Map<String, double> _computeQuarter({
     out['5A'] = value;
   }
 
-  // ---- GST option 3: report G21/G23 at 1A and leave 1B blank ----
+  // ---- GST option 3: the instalment goes to 1A and 1B is left blank ----
+  // G23 (varied) if entered, else worked out from G22, else G21. G23 shows the
+  // figure actually used, so an auto-calculated varied amount is visible too.
   if (_opt(extras, quarter, 'gst_option') == 3) {
-    final g23 = _opt(extras, quarter, 'G23');
-    final g21 = _opt(extras, quarter, 'G21');
-    out['1A'] = g23 != 0 ? g23 : g21;
+    out['1A'] = gstInstalment(extras, quarter);
     out['1B'] = 0;
+    if (_opt(extras, quarter, 'G23') == 0 && _opt(extras, quarter, 'G22') != 0) {
+      out['G23'] = autoG23(extras, quarter);
+    }
   }
 
   out['8A'] = payableKeys.fold(0.0, (sum, key) => sum + (out[key] ?? 0));
@@ -567,6 +779,22 @@ Map<String, double> optionValues(
   if (wages.isEmpty || total == 0) return null;
   return (amount: roundCents(total * rate), rate: rate);
 }
+
+/// Full month names, July first, for the monthly view and its PDF.
+const List<String> monthFullNames = [
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+];
 
 const List<String> monthNames = [
   'Jul',

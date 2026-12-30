@@ -15,15 +15,16 @@ import 'extras_sheet.dart';
 const Color _purchaseAccent = Color(0xFFA95F26);
 const Color _paygAccent = Color(0xFF8F710F);
 
-/// GST option for one quarter. Only 2 and 3 are stored; anything else is 1.
-int gstOptionFor(AppController controller, int quarter) {
-  final value = controller.extraValue('gst_option', quarter).round();
-  return value == 2 || value == 3 ? value : 1;
-}
+/// GST options in use for the selected view: one for a quarter, the set of
+/// options across the four quarters for the annual view.
+List<int> _optionsInUse(AppController c) => bas.gstOptionsUsed(
+  c.extras,
+  quarter: c.isAnnual ? null : c.selectedQuarter,
+);
 
 /// The option shared by all four quarters, or null when they differ.
 int? _annualGstOption(AppController controller) {
-  final options = {for (var q = 1; q <= 4; q++) gstOptionFor(controller, q)};
+  final options = bas.gstOptionsUsed(controller.extras);
   return options.length == 1 ? options.first : null;
 }
 
@@ -47,18 +48,12 @@ class BasOptionCard extends StatelessWidget {
 
   const BasOptionCard({super.key, required this.controller});
 
-  static const _options = [
-    (1, 'Option 1 · Calculate GST and report quarterly'),
-    (2, 'Option 2 · Calculate quarterly, report annually'),
-    (3, 'Option 3 · Pay the GST instalment amount'),
-  ];
-
   @override
   Widget build(BuildContext context) {
     final quarter = controller.selectedQuarter;
     final current = quarter == 0
         ? _annualGstOption(controller)
-        : gstOptionFor(controller, quarter);
+        : bas.gstOptionFor(controller.extras, quarter);
     return SectionCard(
       color: context.tint.bas,
       borderColor: context.tint.basHead,
@@ -77,7 +72,7 @@ class BasOptionCard extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           DropdownButtonFormField<int>(
-            key: ValueKey('gst-option-$quarter-$current'),
+            key: const Key('gst-option-picker'),
             initialValue: current,
             isExpanded: true,
             hint: const Text('Mixed across quarters'),
@@ -86,10 +81,13 @@ class BasOptionCard extends StatelessWidget {
               isDense: true,
             ),
             items: [
-              for (final (value, label) in _options)
+              for (final value in const [1, 2, 3])
                 DropdownMenuItem(
                   value: value,
-                  child: Text(label, overflow: TextOverflow.ellipsis),
+                  child: Text(
+                    bas.gstOptionLabels[value]!,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
             ],
             onChanged: quarter == 0
@@ -110,7 +108,81 @@ class BasOptionCard extends StatelessWidget {
   }
 }
 
-/// Sales: G1, G2, G3, G10 and G11, plus G21/G23 when option 3 is in use.
+/// "My BAS Form": the form the person lodges. Fields it does not use are
+/// hidden here and left out of the PDF; every figure is still counted.
+class BasFormCard extends StatelessWidget {
+  final AppController controller;
+  final Map<String, double> values;
+
+  const BasFormCard({
+    super.key,
+    required this.controller,
+    required this.values,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final c = controller;
+    final form = bas.formFor(c.extras);
+    final hidden = bas.hiddenValues(form, values);
+    return SectionCard(
+      color: context.tint.bas,
+      borderColor: context.tint.basHead,
+      padding: const EdgeInsets.fromLTRB(15, 13, 15, 13),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _CardTitle(
+            icon: Icons.assignment_outlined,
+            title: 'My BAS Form',
+            caption: 'Saved with this worksheet',
+            background: context.scheme.surface.withValues(alpha: 0.7),
+            foreground: context.scheme.primary,
+          ),
+          const SizedBox(height: 10),
+          DropdownButtonFormField<String>(
+            key: const Key('bas-form-picker'),
+            initialValue: form,
+            isExpanded: true,
+            decoration: const InputDecoration(
+              labelText: 'My BAS Form',
+              isDense: true,
+            ),
+            items: [
+              for (final code in bas.formCodes)
+                DropdownMenuItem(
+                  value: code,
+                  child: Text(bas.formNames[code]!),
+                ),
+            ],
+            onChanged: (code) {
+              if (code == null || code == form) return;
+              guardAction(
+                context,
+                () async => c.saveExtras(0, {
+                  bas.formLabel: bas.formCodes.indexOf(code).toDouble(),
+                }),
+              );
+            },
+          ),
+          if (hidden.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(
+              'Hidden by this form but still counted: '
+              '${hidden.map((h) => '${h.token} ${money(h.amount)}').join(', ')}',
+              key: const Key('bas-form-hidden'),
+              style: context.text.bodySmall!.copyWith(fontSize: 11),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Sales and purchases. The lines depend on the GST option in use: option 1
+/// lists G1 to G11, option 2 explains the annual report, option 3 shows the
+/// instalment block (G21 to G24).
 class BasGstCard extends StatelessWidget {
   final AppController controller;
   final Map<String, double> values;
@@ -120,9 +192,8 @@ class BasGstCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = controller;
-    final option3 = c.isAnnual
-        ? [for (var q = 1; q <= 4; q++) gstOptionFor(c, q)].contains(3)
-        : gstOptionFor(c, c.selectedQuarter) == 3;
+    final used = _optionsInUse(c);
+    final option3 = used.contains(3);
     return _FigureCard(
       icon: Icons.trending_up,
       title: 'GST',
@@ -131,52 +202,363 @@ class BasGstCard extends StatelessWidget {
       head: context.tint.incomeHead,
       accent: context.scheme.primary,
       note: option3
-          ? 'Option 3 reports G21 (or G23 if varied) at 1A and leaves 1B blank.'
+          ? 'Option 3 reports the instalment (G21, or G23 if varied) at 1A '
+                'and leaves 1B blank.'
           : 'Income is stored with GST included, so G1 includes GST.',
       children: [
-        BasRow(
-          key: const Key('row-G1'),
-          label: 'Total sales',
-          code: 'G1',
-          value: values['G1'] ?? 0,
-        ),
-        _InfoRow(label: 'Does G1 include GST?', value: 'Yes'),
-        BasRow(label: 'Export sales', code: 'G2', value: values['G2'] ?? 0),
-        BasRow(
-          label: 'Other GST-free sales',
-          code: 'G3',
-          value: values['G3'] ?? 0,
-        ),
-        BasRow(
-          label: 'Capital purchases',
-          code: 'G10',
-          value: values['G10'] ?? 0,
-        ),
-        BasRow(
-          label: 'Non-capital purchases',
-          code: 'G11',
-          value: values['G11'] ?? 0,
-        ),
-        if (option3) ...[
+        if (used.contains(1)) ...[
           BasRow(
-            label: 'GST instalment amount',
-            code: 'G21',
-            value: values['G21'] ?? 0,
-            onTap: _editAmount(context, c, 'G21'),
+            key: const Key('row-G1'),
+            label: 'Total sales',
+            code: 'G1',
+            value: values['G1'] ?? 0,
+          ),
+          _InfoRow(label: 'Does G1 include GST?', value: 'Yes'),
+          BasRow(label: 'Export sales', code: 'G2', value: values['G2'] ?? 0),
+          BasRow(
+            label: 'Other GST-free sales',
+            code: 'G3',
+            value: values['G3'] ?? 0,
           ),
           BasRow(
-            label: 'Varied GST instalment',
-            code: 'G23',
-            value: values['G23'] ?? 0,
-            onTap: _editAmount(context, c, 'G23'),
+            label: 'Capital purchases',
+            code: 'G10',
+            value: values['G10'] ?? 0,
+          ),
+          BasRow(
+            label: 'Non-capital purchases',
+            code: 'G11',
+            value: values['G11'] ?? 0,
           ),
         ],
+        if (used.contains(2)) const _Option2Notes(),
+        if (option3)
+          BasOption3Block(
+            key: ValueKey(
+              'option3-${c.selectedQuarter}-${_option3Signature(c)}',
+            ),
+            controller: c,
+            values: values,
+          ),
       ],
     );
   }
 }
 
-/// PAYG withholding: W1, W2, W4, W3 and the total W5.
+/// The stored G21 to G24 for the selected quarter, so the option 3 fields
+/// reload whenever those values change (saved here or on the labels sheet).
+String _option3Signature(AppController c) {
+  final q = c.selectedQuarter;
+  if (q == 0) return 'annual';
+  return ['G21', 'G22', 'G23', 'G24']
+      .map((label) => c.extraValue(label, q))
+      .join('|');
+}
+
+/// Option 2: the annual report explanation that replaces G1 to G11.
+class _Option2Notes extends StatelessWidget {
+  const _Option2Notes();
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 6, bottom: 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            bas.gstOption2Title,
+            style: context.text.titleMedium!.copyWith(fontSize: 13.5),
+          ),
+          const SizedBox(height: 6),
+          for (final note in bas.gstOption2Notes)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Text(
+                note,
+                style: context.text.bodySmall!.copyWith(fontSize: 11.5),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Option 3: G21 (instalment), OR, G22 (estimate), G23 (varied, worked out
+/// from G22 when blank), G24 (reason code) and a Save for the quarter. The
+/// annual view shows the four quarters read-only.
+class BasOption3Block extends StatefulWidget {
+  final AppController controller;
+  final Map<String, double> values;
+
+  const BasOption3Block({
+    super.key,
+    required this.controller,
+    required this.values,
+  });
+
+  @override
+  State<BasOption3Block> createState() => _BasOption3BlockState();
+}
+
+class _BasOption3BlockState extends State<BasOption3Block> {
+  late final TextEditingController _g21;
+  late final TextEditingController _g22;
+  late final TextEditingController _g23;
+  int _reason = 0;
+
+  bool get _annual => widget.controller.isAnnual;
+  int get _quarter => widget.controller.selectedQuarter;
+
+  @override
+  void initState() {
+    super.initState();
+    final c = widget.controller;
+    final q = _quarter;
+    String text(String label) {
+      final value = c.extraValue(label, q);
+      return value == 0 ? '' : decimal(value);
+    }
+
+    _g21 = TextEditingController(text: _annual ? '' : text('G21'));
+    _g22 = TextEditingController(text: _annual ? '' : text('G22'));
+    _g23 = TextEditingController(text: _annual ? '' : text('G23'));
+    _reason = _annual ? 0 : c.extraValue('G24', q).round();
+  }
+
+  @override
+  void dispose() {
+    _g21.dispose();
+    _g22.dispose();
+    _g23.dispose();
+    super.dispose();
+  }
+
+  /// G23 that the typed G22 would give for this quarter: its share of the year
+  /// less the option 3 instalments paid in earlier quarters.
+  double _autoFor(double g22) {
+    final extras = widget.controller.extras;
+    var paid = 0.0;
+    for (var p = 1; p < _quarter; p++) {
+      if (bas.gstOptionFor(extras, p) == 3) paid += bas.gstInstalment(extras, p);
+    }
+    final due = roundCents(bas.gstPct[_quarter]! * g22 - paid);
+    return due < 0 ? 0 : due;
+  }
+
+  double _num(TextEditingController field) => parseAmount(field.text) ?? 0;
+
+  Future<void> _save() async {
+    final g21 = roundCents(_num(_g21));
+    final g22 = roundCents(_num(_g22));
+    final g23 = roundCents(_num(_g23));
+    final q = _quarter;
+    await guardAction(context, () async {
+      widget.controller.saveExtras(q, {
+        'G21': g21,
+        'G22': g22,
+        'G23': g23,
+        'G24': _reason.toDouble(),
+      });
+    });
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('GST instalment details saved for Q$q')),
+      );
+    }
+  }
+
+  Future<void> _showHelp() {
+    return showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Varied GST instalment (G23)'),
+        content: Text(bas.option3Help),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('OK'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = widget.controller;
+    final muted = context.text.bodySmall!.copyWith(fontSize: 11.5);
+    if (_annual) return _readOnly(context, c);
+
+    final g21 = _num(_g21);
+    final g22 = _num(_g22);
+    final g23 = _num(_g23);
+    final notes = <String>[
+      if (g21 != 0 && (g22 != 0 || g23 != 0))
+        'G21 and G22 or G23 are both set. G21 is not used when G23 or G22 '
+            'is set.',
+      if (g23 == 0 && g22 != 0)
+        'Varied amount is worked out from G22: ${money(_autoFor(g22))}',
+    ];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TextField(
+          key: const Key('opt3-g21'),
+          controller: _g21,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          inputFormatters: [ThousandsInputFormatter()],
+          decoration: const InputDecoration(
+            labelText: 'G21 · GST instalment',
+            hintText: '0.00',
+            prefixText: r'$ ',
+            isDense: true,
+          ),
+          onChanged: (_) => setState(() {}),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Text('OR', style: muted),
+        ),
+        TextField(
+          key: const Key('opt3-g22'),
+          controller: _g22,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          inputFormatters: [ThousandsInputFormatter()],
+          decoration: const InputDecoration(
+            labelText: 'G22 · Est. GST for year',
+            hintText: '0.00',
+            prefixText: r'$ ',
+            isDense: true,
+          ),
+          onChanged: (_) => setState(() {}),
+        ),
+        const SizedBox(height: 10),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: TextField(
+                key: const Key('opt3-g23'),
+                controller: _g23,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                inputFormatters: [ThousandsInputFormatter()],
+                decoration: const InputDecoration(
+                  labelText: 'G23 · Varied amount',
+                  hintText: '0.00',
+                  prefixText: r'$ ',
+                  isDense: true,
+                ),
+                onChanged: (_) => setState(() {}),
+              ),
+            ),
+            IconButton(
+              key: const Key('opt3-help'),
+              tooltip: 'How G23 is worked out',
+              icon: const Icon(Icons.help_outline, size: 20),
+              onPressed: _showHelp,
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        Tooltip(
+          message: 'Choose a reason code for varying the GST amount.',
+          child: DropdownButtonFormField<int>(
+            key: const Key('opt3-reason'),
+            initialValue: _reason,
+            isExpanded: true,
+            decoration: const InputDecoration(
+              labelText: 'G24 · Reason code for variation',
+              isDense: true,
+            ),
+            items: [
+              const DropdownMenuItem(value: 0, child: Text('None')),
+              for (final (code, text) in bas.reasonCodes)
+                DropdownMenuItem(
+                  value: code,
+                  child: Text(text, overflow: TextOverflow.ellipsis),
+                ),
+            ],
+            onChanged: (value) {
+              if (value != null) setState(() => _reason = value);
+            },
+          ),
+        ),
+        for (final note in notes)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(
+              note,
+              style: context.text.bodySmall!.copyWith(
+                fontSize: 11.5,
+                color: context.tint.warningFg,
+              ),
+            ),
+          ),
+        const SizedBox(height: 10),
+        Align(
+          alignment: Alignment.centerRight,
+          child: FilledButton.icon(
+            key: const Key('opt3-save'),
+            onPressed: _save,
+            icon: const Icon(Icons.check, size: 18),
+            label: const Text('Save'),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _readOnly(BuildContext context, AppController c) {
+    final reasons = {
+      for (var q = 1; q <= 4; q++) c.extraValue('G24', q).round(),
+    }..remove(0);
+    final reason = reasons.length == 1 ? reasons.first : 0;
+    final reasonText = [
+      for (final (code, text) in bas.reasonCodes)
+        if (code == reason) text,
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        BasRow(
+          label: 'GST instalment',
+          code: 'G21',
+          value: widget.values['G21'] ?? 0,
+        ),
+        BasRow(
+          label: 'Est. GST for year',
+          code: 'G22',
+          value: widget.values['G22'] ?? 0,
+        ),
+        BasRow(
+          label: 'Varied amount',
+          code: 'G23',
+          value: widget.values['G23'] ?? 0,
+        ),
+        _InfoRow(
+          label: 'Reason code for variation (G24)',
+          value: reasonText.isEmpty ? 'None' : reasonText.first,
+        ),
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Text(
+            'The annual view is read-only. Pick a quarter to edit G21 to G24.',
+            style: context.text.bodySmall!.copyWith(fontSize: 11.5),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// PAYG withholding: W1, W2, W4, W3 and the total W5, filtered by the form.
+/// The 5A line is always shown here, as on the desktop, and opens the PAYG
+/// instalment settings for the quarter.
 class BasPaygCard extends StatelessWidget {
   final AppController controller;
   final Map<String, double> values;
@@ -190,6 +572,15 @@ class BasPaygCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = controller;
+    final form = bas.formFor(c.extras);
+    final paygSet = c.isAnnual
+        ? true
+        : bas.paygOptionSet(c.extras, c.selectedQuarter);
+    final payg5aLabel = c.isAnnual
+        ? 'Annual PAYG income tax'
+        : paygSet
+        ? 'PAYG income tax instalment'
+        : 'No PAYG instalment set';
     return _FigureCard(
       icon: Icons.people_outline,
       title: 'PAYG withholding',
@@ -197,36 +588,50 @@ class BasPaygCard extends StatelessWidget {
       background: context.tint.wages,
       head: context.tint.wagesHead,
       accent: _paygAccent,
-      note: 'W1 to W3 come from your wage rows. W4 is entered for the quarter.',
+      note: 'W2 comes from Withheld PAYG rows, W4 from Withheld No ABN rows '
+          'and W3 from Withheld Other rows. W4 can also be entered for the '
+          'quarter.',
       children: [
         BasRow(
-          label: 'Total wages and salary',
-          code: 'W1',
-          value: values['W1'] ?? 0,
+          label: payg5aLabel,
+          code: '5A',
+          value: values['5A'] ?? 0,
+          onTap: _editPayg(context, c),
         ),
-        BasRow(
-          label: 'Amount withheld from W1',
-          code: 'W2',
-          value: values['W2'] ?? 0,
-        ),
-        BasRow(
-          label: 'Withheld, no ABN quoted',
-          code: 'W4',
-          value: values['W4'] ?? 0,
-          onTap: _editAmount(context, c, 'W4'),
-        ),
-        BasRow(
-          label: 'Other amounts withheld',
-          code: 'W3',
-          value: values['W3'] ?? 0,
-        ),
-        const DividerLine(),
-        BasRow(
-          label: 'Total withheld (W2 + W3 + W4)',
-          code: 'W5',
-          value: values['W5'] ?? 0,
-          emphasis: true,
-        ),
+        if (bas.formShows(form, 'W1'))
+          BasRow(
+            label: 'Total wages and salary',
+            code: 'W1',
+            value: values['W1'] ?? 0,
+          ),
+        if (bas.formShows(form, 'W2'))
+          BasRow(
+            label: 'Amount withheld from W1',
+            code: 'W2',
+            value: values['W2'] ?? 0,
+          ),
+        if (bas.formShows(form, 'W4'))
+          BasRow(
+            label: 'Withheld, no ABN quoted',
+            code: 'W4',
+            value: values['W4'] ?? 0,
+            onTap: _editAmount(context, c, 'W4'),
+          ),
+        if (bas.formShows(form, 'W3'))
+          BasRow(
+            label: 'Other amounts withheld',
+            code: 'W3',
+            value: values['W3'] ?? 0,
+          ),
+        if (bas.formShows(form, 'W5')) ...[
+          const DividerLine(),
+          BasRow(
+            label: 'Total withheld (W2+W4+W3)',
+            code: 'W5',
+            value: values['W5'] ?? 0,
+            emphasis: true,
+          ),
+        ],
       ],
     );
   }
@@ -242,6 +647,8 @@ class BasOweCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = controller;
+    final form = bas.formFor(c.extras);
+    final option3 = _optionsInUse(c).contains(3);
     return _FigureCard(
       icon: Icons.north_east,
       title: 'Amounts you owe the ATO',
@@ -253,44 +660,59 @@ class BasOweCard extends StatelessWidget {
           ? 'The annual view adds the four quarters. Pick a quarter to edit.'
           : 'Tap a row with the pencil to change it for this quarter.',
       children: [
-        BasRow(label: 'GST on sales', code: '1A', value: values['1A'] ?? 0),
         BasRow(
-          label: 'Wine equalisation tax',
-          code: '1C',
-          value: values['1C'] ?? 0,
-          onTap: _editAmount(context, c, '1C'),
+          label: option3 ? 'GST instalment' : 'GST on sales',
+          code: '1A',
+          value: values['1A'] ?? 0,
         ),
-        BasRow(
-          label: 'Luxury car tax',
-          code: '1E',
-          value: values['1E'] ?? 0,
-          onTap: _editAmount(context, c, '1E'),
-        ),
-        BasRow(label: 'PAYG tax withheld', code: '4', value: values['W5'] ?? 0),
-        BasRow(
-          label: 'PAYG income tax instalment',
-          code: '5A',
-          value: values['5A'] ?? 0,
-          onTap: _editPayg(context, c),
-        ),
-        BasRow(
-          label: 'FBT instalment',
-          code: '6A',
-          value: values['6A'] ?? 0,
-          onTap: _editAmount(context, c, '6A'),
-        ),
-        BasRow(
-          label: 'Deferred company instalment',
-          code: '7',
-          value: values['7'] ?? 0,
-          onTap: _editAmount(context, c, '7'),
-        ),
-        BasRow(
-          label: 'Fuel tax credit over-claim',
-          code: '7C',
-          value: values['7C'] ?? 0,
-          onTap: _editAmount(context, c, '7C'),
-        ),
+        if (bas.formShows(form, '1C'))
+          BasRow(
+            label: 'Wine equalisation tax',
+            code: '1C',
+            value: values['1C'] ?? 0,
+            onTap: _editAmount(context, c, '1C'),
+          ),
+        if (bas.formShows(form, '1E'))
+          BasRow(
+            label: 'Luxury car tax',
+            code: '1E',
+            value: values['1E'] ?? 0,
+            onTap: _editAmount(context, c, '1E'),
+          ),
+        if (bas.formShows(form, '4'))
+          BasRow(
+            label: 'PAYG tax withheld',
+            code: '4',
+            value: values['W5'] ?? 0,
+          ),
+        if (bas.formShows(form, '5A'))
+          BasRow(
+            label: 'PAYG income tax instalment',
+            code: '5A',
+            value: values['5A'] ?? 0,
+            onTap: _editPayg(context, c),
+          ),
+        if (bas.formShows(form, '6A'))
+          BasRow(
+            label: 'FBT instalment',
+            code: '6A',
+            value: values['6A'] ?? 0,
+            onTap: _editAmount(context, c, '6A'),
+          ),
+        if (bas.formShows(form, '7'))
+          BasRow(
+            label: 'Deferred company instalment',
+            code: '7',
+            value: values['7'] ?? 0,
+            onTap: _editAmount(context, c, '7'),
+          ),
+        if (bas.formShows(form, '7C'))
+          BasRow(
+            label: 'Fuel tax credit over-claim',
+            code: '7C',
+            value: values['7C'] ?? 0,
+            onTap: _editAmount(context, c, '7C'),
+          ),
         const DividerLine(),
         BasRow(
           label: 'Total amounts you owe',
@@ -317,6 +739,7 @@ class BasOwedCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = controller;
+    final form = bas.formFor(c.extras);
     return _FigureCard(
       icon: Icons.south_west,
       title: 'Amounts the ATO owes you',
@@ -327,36 +750,41 @@ class BasOwedCard extends StatelessWidget {
       note: '1B is the business share of GST on G10 and G11.',
       children: [
         BasRow(label: 'GST on purchases', code: '1B', value: values['1B'] ?? 0),
-        BasRow(
-          label: 'Wine equalisation tax refundable',
-          code: '1D',
-          value: values['1D'] ?? 0,
-          onTap: _editAmount(context, c, '1D'),
-        ),
-        BasRow(
-          label: 'Luxury car tax refundable',
-          code: '1F',
-          value: values['1F'] ?? 0,
-          onTap: _editAmount(context, c, '1F'),
-        ),
-        BasRow(
-          label: 'Credit from PAYG instalment variation',
-          code: '5B',
-          value: values['5B'] ?? 0,
-          onTap: _editAmount(context, c, '5B'),
-        ),
-        BasRow(
-          label: 'Credit from FBT instalment variation',
-          code: '6B',
-          value: values['6B'] ?? 0,
-          onTap: _editAmount(context, c, '6B'),
-        ),
-        BasRow(
-          label: 'Fuel tax credit',
-          code: '7D',
-          value: values['7D'] ?? 0,
-          onTap: _editAmount(context, c, '7D'),
-        ),
+        if (bas.formShows(form, '1D'))
+          BasRow(
+            label: 'Wine equalisation tax refundable',
+            code: '1D',
+            value: values['1D'] ?? 0,
+            onTap: _editAmount(context, c, '1D'),
+          ),
+        if (bas.formShows(form, '1F'))
+          BasRow(
+            label: 'Luxury car tax refundable',
+            code: '1F',
+            value: values['1F'] ?? 0,
+            onTap: _editAmount(context, c, '1F'),
+          ),
+        if (bas.formShows(form, '5B'))
+          BasRow(
+            label: 'Credit from PAYG instalment variation',
+            code: '5B',
+            value: values['5B'] ?? 0,
+            onTap: _editAmount(context, c, '5B'),
+          ),
+        if (bas.formShows(form, '6B'))
+          BasRow(
+            label: 'Credit from FBT instalment variation',
+            code: '6B',
+            value: values['6B'] ?? 0,
+            onTap: _editAmount(context, c, '6B'),
+          ),
+        if (bas.formShows(form, '7D'))
+          BasRow(
+            label: 'Fuel tax credit',
+            code: '7D',
+            value: values['7D'] ?? 0,
+            onTap: _editAmount(context, c, '7D'),
+          ),
         const DividerLine(),
         BasRow(
           label: 'Total amounts the ATO owes you',
@@ -619,9 +1047,7 @@ class BasQualityCard extends StatelessWidget {
       child: Row(
         children: [
           IconBadge(
-            icon: ok
-                ? Icons.check_circle_outline
-                : Icons.report_problem_outlined,
+            icon: Icons.vaccines_outlined,
             background: ok ? context.tint.income : context.tint.warningBg,
             foreground: ok ? context.tint.ok : context.tint.warningFg,
             size: 34,

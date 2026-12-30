@@ -141,19 +141,35 @@ class _AppShellState extends State<AppShell> {
       targetKey: _tabKeys[1],
     ),
     TutorialStep(
+      chapter: 'Income, expenses & receipts',
+      title: 'Repeating entries',
+      body:
+          'Income, expense and wage forms have Repeats: Never, Daily, Weekly '
+          'or Monthly. Never adds one entry, and Repeats Every and Repeats '
+          'Until stay blank. Choosing a frequency fills Repeats Every with its '
+          'choices (1 to 7 Days, Week to 6 Weeks, or Month to 6 Months) and '
+          'opens the Repeats Until calendar, which is a date picker. Add creates '
+          'one entry on each date, up to 500, and the button shows how many. '
+          'Each date is checked for a possible duplicate, and you can skip any. '
+          'Repeats only apply to new entries; editing one entry never repeats it.',
+      tabIndex: 1,
+      targetKey: _tabKeys[1],
+    ),
+    TutorialStep(
       chapter: 'Wages & super',
       title: 'Wages, PAYG withholding and super',
       body:
           'Add a wage from the BAS quick action or Records. Choose or create '
           'an employee, enter the gross Wage, the PAYG withheld amount and '
-          'pick the withheld type: PAYG Tax Withheld, Other Amounts Withheld '
-          'or No withholding. Superannuation is suggested automatically at '
-          'the ATO rate for the financial year but you can overwrite it, and '
-          'the total cost shows wage plus super. Add the date and notes. '
-          'Wages feed W1 (total salary and wages), W2 (withheld from W1), W3 '
-          '(other withholding) and W4 (withheld where no ABN was quoted); W5 '
-          'is the total withheld. A super estimate card appears on the BAS '
-          'home screen.',
+          'pick the withheld type: PAYG Tax Withheld (counts toward W2), '
+          'Withheld No ABN (counts toward W4, for a payee who gave no ABN) or '
+          'Withheld Other (counts toward W3). Superannuation is suggested '
+          'automatically at the ATO rate for the financial year but you can '
+          'overwrite it, and the total cost shows wage plus super. Add the '
+          'date and notes. Wages feed W1 (total salary and wages), W2, W4 and '
+          'W3, and W5 is the total withheld (W2 + W4 + W3). Records splits the '
+          'withholding into PAYG, Withheld No ABN and Withheld Other columns. '
+          'A super estimate card appears on the BAS home screen.',
       tabIndex: 1,
       targetKey: _tabKeys[1],
     ),
@@ -162,15 +178,35 @@ class _AppShellState extends State<AppShell> {
       title: 'Reporting option, sales and purchases',
       body:
           'The Reporting option card sets the GST option for the selected '
-          'quarter. Option 1 calculates GST from sales and reports quarterly '
-          'and is the default; option 2 calculates quarterly and reports '
-          'annually; option 3 pays the GST instalment amount, so G21 (or G23 '
-          'if varied) goes to 1A and 1B is left blank. The GST card lists G1 '
-          'Total sales (income is stored with GST included, so G1 always '
-          'includes GST), G2 Export sales, G3 Other GST-free sales, G10 '
-          'Capital purchases and G11 Non-capital purchases. 1A is the GST '
-          'inside G1 − G2 − G3, normally one eleventh, and 1B is the business '
-          'share of the GST paid on G10 and G11. The annual view is read-only.',
+          'quarter. Option 1, Calculate GST and report quarterly, is the '
+          'default: the GST card lists G1 Total sales (income is stored with '
+          'GST included, so G1 always includes GST), G2 Export sales, G3 Other '
+          'GST-free sales, G10 Capital purchases and G11 Non-capital purchases. '
+          'Option 2, Calculate GST quarterly, report annually, hides those lines '
+          'and explains the annual GST report you also lodge. Option 3, Pay GST '
+          'instalment amount quarterly, shows G21 GST instalment, OR G22 Est. GST '
+          'for year, G23 Varied amount (leave it blank and it is worked out from '
+          'G22: 25, 50, 75 or 100 percent of the year less earlier instalments; '
+          'the ? button shows the formula) and G24 Reason code for variation '
+          '(22 to 26). Tap Save to keep the quarter\'s G21 to G24. Under option 3, '
+          '1A reads GST Instalment and 1B is left blank. 1A on option 1 is the GST '
+          'inside G1 − G2 − G3, normally one eleventh. The annual view is read-only.',
+      tabIndex: 0,
+      targetKey: _tabKeys[0],
+    ),
+    TutorialStep(
+      chapter: 'BAS labels & lodging',
+      title: 'My BAS Form and the monthly summary',
+      body:
+          'My BAS Form picks the form you lodge: Show All Options, Simpler BAS, '
+          'or Form A, C, D, F, U, V, W or X. The choice is saved with the '
+          'worksheet and the BAS screen hides the labels that form does not use. '
+          'Hidden amounts still count in the totals, and a note lists any that '
+          'are not zero. The BAS PDF leaves the hidden fields out too. Monthly '
+          'opens a July to June view: pick a month, read its GST Summary and '
+          'PAYG Withholding cards, then Export PDF for that month. Monthly '
+          'figures are a guide for businesses that report monthly. They are not '
+          'part of the quarterly BAS, so add them to your own BAS by hand.',
       tabIndex: 0,
       targetKey: _tabKeys[0],
     ),
@@ -179,15 +215,16 @@ class _AppShellState extends State<AppShell> {
       title: 'PAYG, the summaries and amounts you edit',
       body:
           'The PAYG card shows W1 Total salary and wages, W2 Amounts withheld '
-          'from W1, W4 Withheld with no ABN quoted (entered per quarter), W3 '
-          'Other amounts withheld and W5 Total withheld (W2 + W3 + W4). The '
+          'from W1, W4 Withheld with no ABN quoted (from Withheld No ABN rows, '
+          'plus any amount entered for the quarter), W3 Other amounts withheld '
+          'and W5 Total withheld (W2 + W4 + W3). The '
           'two summary cards hold the rest. Amounts you owe are 1A, 1C, 1E, 4 '
           '(W5), 5A, 6A, 7 and 7C; amounts the ATO owes you are 1B, 1D, 1F, '
           '5B, 6B and 7D. Tap a row with the pencil to enter its amount for '
           'the selected quarter. 5A opens the PAYG instalment settings: enter '
           'T7 from the ATO, or a varied T8 or T9 (5A uses T9, then T8, then '
           'T7), and the reason code T4. Other ATO labels holds every label, '
-          'the PAYG method T1–T11 and the GST instalments G21 and G23. 8A adds '
+          'the PAYG method T1–T11 and the GST instalments G21 to G23. 8A adds '
           'the amounts you owe and 8B the amounts the ATO owes you.',
       tabIndex: 0,
       targetKey: _tabKeys[0],
@@ -201,8 +238,11 @@ class _AppShellState extends State<AppShell> {
           '8B and 9 underneath. Smart checks flag GST anomalies, repeating '
           'bills, missing categories and empty quarters. The PDF, CSV and TSV '
           'buttons export the period on screen; the share icon also offers a '
-          'plain-text summary, Copy summary and the .qbs file. The footer '
-          'records which ATO rate table was used. OpenAusBAS only calculates '
+          'plain-text summary, Copy summary and the .qbs file. The PDF names the '
+          'BAS form and GST option, and its footer carries the OpenAusBAS version. '
+          'The footer records which ATO rate table was used: while the rates '
+          'check runs it shows progress, and then ✓ Up to Date once the table is '
+          'current. OpenAusBAS only calculates '
           'from your .qbs data: it does not lodge a BAS, give tax advice or '
           'send anything to the ATO. Always check every figure against the ATO '
           'or your accountant before submitting.',

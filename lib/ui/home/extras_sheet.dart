@@ -11,7 +11,7 @@ const List<String> _oweLabels = ['5A', '1C', '1E', '6A', '7', '7C'];
 const List<String> _refundLabels = ['5B', '1D', '1F', '6B', '7D'];
 const List<String> _allExtraLabels = [
   '5A', '5B', 'W4', '1C', '1D', '1E', '1F', '6A', '6B', '7', '7C', '7D',
-  'G21', 'G23', 'T1', 'T2', 'T3', 'T7', 'T8', 'T9', 'T11',
+  'G21', 'G22', 'G23', 'T1', 'T2', 'T3', 'T7', 'T8', 'T9', 'T11',
 ];
 
 Future<void> showExtrasSheet(
@@ -65,8 +65,8 @@ class _ExtrasSheetState extends State<_ExtrasSheet> {
       final value = widget.controller.extraValue(label, quarter);
       _fields[label]!.text = value == 0 ? '' : decimal(value);
     }
-    _gstOption =
-        widget.controller.extraValue('gst_option', quarter).round() == 3 ? 3 : 1;
+    final option = widget.controller.extraValue('gst_option', quarter).round();
+    _gstOption = option == 2 || option == 3 ? option : 1;
     setState(() {});
   }
 
@@ -125,6 +125,7 @@ class _ExtrasSheetState extends State<_ExtrasSheet> {
         '7D' => 'Fuel tax credit',
         'W4' => 'No ABN withheld',
         'G21' => 'Instalment amount',
+        'G22' => 'Est. GST for year',
         'G23' => 'Varied amount',
         'T1' => 'PAYG income tax',
         'T2' => 'Instalment rate %',
@@ -179,15 +180,15 @@ class _ExtrasSheetState extends State<_ExtrasSheet> {
                     key: ValueKey('gst-option-$_gstOption-$_quarter'),
                     initialValue: _gstOption,
                     decoration: const InputDecoration(),
-                    items: const [
-                      DropdownMenuItem(
-                        value: 1,
-                        child: Text('Option 1 · Calculate GST from sales'),
-                      ),
-                      DropdownMenuItem(
-                        value: 3,
-                        child: Text('Option 3 · Use the instalment amount'),
-                      ),
+                    items: [
+                      for (final option in const [1, 2, 3])
+                        DropdownMenuItem(
+                          value: option,
+                          child: Text(
+                            gstOptionLabels[option]!,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
                     ],
                     onChanged: (value) {
                       if (value != null) setState(() => _gstOption = value);
@@ -197,6 +198,7 @@ class _ExtrasSheetState extends State<_ExtrasSheet> {
                     const SizedBox(height: 12),
                     _twoUp([
                       _amountField('G21', _caption('G21')),
+                      _amountField('G22', _caption('G22')),
                       _amountField('G23', _caption('G23')),
                     ]),
                     Padding(

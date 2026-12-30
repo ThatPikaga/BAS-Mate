@@ -112,6 +112,8 @@ class BasScreen extends StatelessWidget {
                         const SizedBox(height: 12),
                         BasOptionCard(controller: controller),
                         const SizedBox(height: 12),
+                        BasFormCard(controller: controller, values: v),
+                        const SizedBox(height: 12),
                         BasGstCard(controller: controller, values: v),
                         const SizedBox(height: 12),
                         BasPaygCard(controller: controller, values: v),

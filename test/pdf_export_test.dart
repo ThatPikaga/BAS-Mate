@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:bas_mate/core/app_version.dart';
 import 'package:bas_mate/core/pdf.dart';
 import 'package:bas_mate/core/reports.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -354,7 +355,7 @@ void main() {
       expect(text, contains(r'$120.00'));
     });
 
-    test('wages PDF includes employee, withholding and super totals', () {
+    test('wages PDF splits withholding into PAYG, No ABN and Other', () {
       final bytes = recordsPdfBytes(
         kind: 'wages',
         rows: [
@@ -371,9 +372,18 @@ void main() {
             'entry_date': '2023-09-01',
             'employee': 'Sam Lee',
             'wage': 1000.0,
-            'withheld_type': 'No withholding',
-            'withheld': 0.0,
+            'withheld_type': 'Withheld No ABN',
+            'withheld': 150.0,
             'superannuation': 120.0,
+            'notes': '',
+          },
+          {
+            'entry_date': '2023-10-01',
+            'employee': 'Kim Tan',
+            'wage': 500.0,
+            'withheld_type': 'Other Amounts Withheld',
+            'withheld': 25.0,
+            'superannuation': 60.0,
             'notes': '',
           },
         ],
@@ -385,15 +395,19 @@ void main() {
       final text = pdfText(bytes);
       expect(text, contains('Wages report'));
       expect(text, contains('Employee'));
-      expect(text, contains('Wage'));
-      expect(text, contains('Withheld Type'));
-      expect(text, contains('Withheld'));
+      expect(text, contains('Total Wages'));
+      expect(text, contains('PAYG Tax Withheld'));
+      expect(text, contains('Withheld No ABN'));
+      expect(text, contains('Withheld Other'));
+      expect(text, contains('Total Amount Withheld'));
       expect(text, contains('Superannuation'));
       expect(text, contains('Alex Smith'));
-      expect(text, contains('PAYG Tax Withheld'));
-      expect(text, contains(r'$3,000.00'));
-      expect(text, contains(r'$400.00'));
-      expect(text, contains(r'$360.00'));
+      expect(text, contains(r'$3,500.00')); // total wages
+      expect(text, contains(r'$400.00')); // PAYG column total
+      expect(text, contains(r'$150.00')); // No ABN column total
+      expect(text, contains(r'$25.00')); // Other column total
+      expect(text, contains(r'$575.00')); // total withheld
+      expect(text, contains(r'$420.00')); // super total
       expect(text, contains('Total'));
     });
 
@@ -469,66 +483,222 @@ void main() {
   });
 
   group('BAS PDF', () {
-    test('includes title, ABN, period, fields, totals and disclaimer', () {
-      final bytes = basPdfBytes(
-        businessName: business,
-        abn: abn,
-        fyEnd: 2024,
-        quarter: 3,
-        values: const {
-          'G1': 1100.0,
-          'G2': 0.0,
-          'G3': 0.0,
-          '1A': 100.0,
-          '1B': 20.0,
-          'G10': 0.0,
-          'G11': 220.0,
-          'W1': 0.0,
-          'W2': 0.0,
-          'W3': 0.0,
-          'W4': 0.0,
-          'W5': 0.0,
-          '8A': 100.0,
-          '8B': 20.0,
-          '9': 80.0,
-        },
-        options: const {'gst_option': 1},
-        superAmount: 120.0,
-        superRate: 0.12,
-        checkedOn: '2026-12-28',
-      );
+    const quarterValues = <String, double>{
+      'G1': 1100.0,
+      'G2': 0.0,
+      'G3': 0.0,
+      '1A': 100.0,
+      '1B': 20.0,
+      'G10': 0.0,
+      'G11': 220.0,
+      'W1': 1000.0,
+      'W2': 200.0,
+      'W3': 25.0,
+      'W4': 50.0,
+      'W5': 275.0,
+      '5A': 400.0,
+      '8A': 775.0,
+      '8B': 20.0,
+      '9': 755.0,
+    };
+
+    Uint8List bas({
+      int? quarter = 3,
+      Map<String, double> values = quarterValues,
+      String form = 'all',
+      List<int> gstOptions = const [1],
+      bool? paygSet,
+      DateTime? printedAt,
+      String? appVersion,
+    }) => basPdfBytes(
+      businessName: business,
+      abn: abn,
+      fyEnd: 2024,
+      quarter: quarter,
+      values: values,
+      form: form,
+      gstOptions: gstOptions,
+      paygSet: paygSet,
+      printedAt: printedAt ?? DateTime(2026, 12, 30, 13, 22),
+      appVersion: appVersion ?? '0.7.0',
+    );
+
+    test('has the statement header, sections, totals and OpenAusBAS footer', () {
+      final bytes = bas();
       expectRealPdf(bytes);
       final text = pdfText(bytes);
       expect(text, contains('BAS - $business - FY 2023-24 - Q3 Jan-Mar'));
-      expect(text, contains('ABN: $abn'));
-      expect(text, contains('Period: Q3 Jan-Mar'));
-      expect(text, contains('Options: gst_option: 1'));
-      expect(text, contains('Total sales (G1)'));
-      expect(text, contains('GST on sales (1A)'));
-      expect(text, contains('Payment or refund (9)'));
+      expect(text, contains('BUSINESS ACTIVITY STATEMENT'));
+      expect(text, contains('Business Name'));
+      expect(text, contains(business));
+      expect(text, contains('ABN'));
+      expect(text, contains('51 824 753 556'));
+      expect(text, contains('Tax Year'));
+      expect(text, contains('2023 - 2024'));
+      expect(text, contains('Time Period'));
+      expect(text, contains('Quarter 3 Jan-Mar 2024'));
+      expect(text, contains('GST'));
+      expect(text, contains('Total Sales'));
+      expect(text, contains('Does G1 Include GST?'));
+      expect(text, contains('PAYG INCOME TAX INSTALMENTS'));
+      expect(text, contains('WAGES AND WITHHOLDING'));
+      expect(text, contains('Total Withheld (W2+W4+W3)'));
+      expect(text, contains('AMOUNTS YOU OWE THE ATO'));
+      expect(text, contains('AMOUNTS THE ATO OWES YOU'));
+      expect(text, contains('PAYMENT OR REFUND?'));
+      expect(text, contains('Amount You Owe'));
       expect(text, contains(r'$1,100.00'));
-      expect(text, contains(r'$80.00'));
-      expect(text, contains(r'Superannuation estimate @ 12.0%: $120.00'));
-      expect(text, contains('ABN checksum: valid'));
-      expect(text, contains('Rules checked on: 2026-12-28'));
-      expect(text, contains('RECONCILIATION'));
-      expect(text, contains('Taxable sales (G1 - G2 - G3)'));
-      expect(text, contains('This app does not lodge anything'));
+      expect(text, contains(r'$755.00'));
+      expect(text, contains(r'$50.00')); // W4 is printed
+      expect(text, contains('OpenAusBAS'));
+      expect(text, contains('OpenAusBAS version 0.7.0'));
+      expect(text, contains('Wednesday, December 30, 2026 1:22 PM'));
+      expect(text, contains('https://github.com/ThatPikaga/OpenAusBAS'));
       expect(text, contains('Page 1 of 1'));
     });
 
-    test('annual BAS uses annual title and period', () {
+    test('footer carries the app version it is given', () {
+      final text = pdfText(bas(appVersion: '9.9.9'));
+      expect(text, contains('OpenAusBAS version 9.9.9'));
+    });
+
+    test('no QuickBAS wording, and none of the old checksum or super blocks', () {
+      final text = pdfText(bas());
+      expect(text, isNot(contains('QuickBAS')));
+      expect(text, isNot(contains('RECONCILIATION')));
+      expect(text, isNot(contains('ABN checksum')));
+      expect(text, isNot(contains('Superannuation estimate')));
+    });
+
+    test('the default version is the pubspec version fallback', () {
       final bytes = basPdfBytes(
         businessName: business,
         abn: abn,
         fyEnd: 2024,
-        values: const {'8A': 0.0, '8B': 0.0, '9': 0.0},
+        quarter: 1,
+        values: quarterValues,
+        printedAt: DateTime(2026, 12, 30, 13, 22),
       );
+      expect(
+        pdfText(bytes),
+        contains('OpenAusBAS version $appVersionFallback'),
+      );
+    });
+
+    test('annual BAS uses annual title, period and no quarter wording', () {
+      final bytes = bas(quarter: null, paygSet: true);
       expectRealPdf(bytes);
       final text = pdfText(bytes);
       expect(text, contains('BAS - $business - FY 2023-24 - Annual summary'));
-      expect(text, contains('Period: Annual'));
-      expect(text, contains('ABN checksum: valid'));
+      expect(text, contains('Tax Year Summary 2023 - 2024'));
+      expect(text, contains('Annual PAYG income tax'));
+      expect(text, isNot(contains('Option 1: Calculate GST')));
+    });
+
+    test('a quarter with no PAYG option says so under PAYG', () {
+      final text = pdfText(bas(paygSet: false));
+      expect(text, contains('No PAYG tax instalment option set'));
+      expect(text, isNot(contains('Annual PAYG income tax')));
+    });
+
+    test('Simpler BAS leaves out wages and the optional amounts', () {
+      final text = pdfText(bas(form: 'simpler'));
+      expect(text, contains('GST on sales'));
+      expect(text, contains('AMOUNTS YOU OWE THE ATO'));
+      expect(text, isNot(contains('WAGES AND WITHHOLDING')));
+      expect(text, isNot(contains('Total Salary and Wages')));
+      expect(text, isNot(contains('Wine Equalisation Tax')));
+      expect(text, isNot(contains('Credit from PAYG Variation')));
+      expect(text, isNot(contains('Fuel Tax Credit')));
+    });
+
+    test('Form A shows wages and the PAYG variation but not fuel credits', () {
+      final text = pdfText(bas(form: 'A'));
+      expect(text, contains('WAGES AND WITHHOLDING'));
+      expect(text, contains('Credit from PAYG Variation'));
+      expect(text, contains('Deferred Company instalment'));
+      expect(text, isNot(contains('Wine Equalisation Tax')));
+      expect(text, isNot(contains('Fuel Tax Credit')));
+    });
+
+    test('Form W shows only the fuel tax lines', () {
+      final text = pdfText(bas(form: 'W'));
+      expect(text, contains('Fuel Tax Over Claim'));
+      expect(text, contains('Fuel Tax Credit'));
+      expect(text, isNot(contains('WAGES AND WITHHOLDING')));
+      expect(text, isNot(contains('Luxury Car Tax')));
+    });
+
+    test('GST option 2 replaces the sales lines with the annual report note', () {
+      final text = pdfText(bas(gstOptions: const [2]));
+      expect(text, contains('Option 2: Calculate GST quarterly, report annually'));
+      expect(text, contains('annual GST report'));
+      expect(text, isNot(contains('Total Sales')));
+      expect(text, isNot(contains('Does G1 Include GST?')));
+    });
+
+    test('GST option 3 shows the instalment lines and the reason code', () {
+      final values = {
+        ...quarterValues,
+        'G21': 500.0,
+        'G22': 2000.0,
+        'G23': 450.0,
+        'G24': 22.0,
+        '1A': 450.0,
+        '1B': 0.0,
+      };
+      final bytes = bas(values: values, gstOptions: const [3]);
+      final text = pdfText(bytes);
+      expect(text, contains('Option 3: Pay GST instalment amount quarterly'));
+      expect(text, contains('GST Instalment'));
+      expect(text, contains('Est. GST for year'));
+      expect(text, contains('Varied GST instalment'));
+      expect(text, contains('Reason code for variation'));
+      expect(text, contains('22 - Current business structure not continuing'));
+      expect(text, contains(r'$450.00'));
+      expect(text, isNot(contains('Total Sales')));
+      expect(text, isNot(contains('GST on sales')));
+    });
+
+    test('the monthly report lists GST and W1, W2, W4, W3 and W5 for the month', () {
+      final bytes = monthlyPdfBytes(
+        businessName: business,
+        abn: abn,
+        fyEnd: 2024,
+        month: 'December',
+        values: const {
+          'G1': 2200.0,
+          'G2': 0.0,
+          'G3': 0.0,
+          'G10': 0.0,
+          'G11': 300.0,
+          '1A': 200.0,
+          '1B': 27.27,
+          'W1': 3000.0,
+          'W2': 500.0,
+          'W3': 10.0,
+          'W4': 45.0,
+          'W5': 555.0,
+        },
+        printedAt: DateTime(2026, 12, 30, 13, 19),
+        appVersion: '0.7.0',
+      );
+      expectRealPdf(bytes);
+      final text = pdfText(bytes);
+      expect(text, contains('MONTHLY BAS REPORT'));
+      expect(text, contains('Business Name'));
+      expect(text, contains('Time Period'));
+      expect(text, contains('December'));
+      expect(text, contains('GST SUMMARY FOR DECEMBER'));
+      expect(text, contains('WAGES AND WITHHOLDING FOR DECEMBER'));
+      expect(text, contains('Withheld no ABN Quoted'));
+      expect(text, contains('Total Withheld (W2+W4+W3)'));
+      expect(text, contains(r'$45.00'));
+      expect(text, contains(r'$555.00'));
+      expect(text, contains('OpenAusBAS version 0.7.0'));
+      expect(text, contains('https://github.com/ThatPikaga/OpenAusBAS'));
+      expect(text, contains('Monthly BAS - $business - FY 2023-24 - December'));
+      expect(text, isNot(contains('QuickBAS')));
     });
   });
 

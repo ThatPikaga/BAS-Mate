@@ -133,23 +133,48 @@ Future<void> shareBasPdfFile(AppController controller) async {
       ? null
       : controller.selectedQuarter;
   final period = quarter == null ? 'Annual' : 'Q$quarter';
-  final estimate = controller.superEstimate;
+  final extras = controller.extras;
   final bytes = pdf.basPdfBytes(
     businessName: ws.businessName,
     abn: ws.abn,
     fyEnd: ws.taxYear,
     quarter: quarter,
     values: controller.basValues,
-    options: bas.optionValues(controller.extras, quarter),
-    superAmount: estimate?.amount,
-    superRate: estimate?.rate,
-    checkedOn: controller.atoRules.checkedOn,
+    form: bas.formFor(extras),
+    gstOptions: bas.gstOptionsUsed(extras, quarter: quarter),
+    paygSet: quarter == null ? true : bas.paygOptionSet(extras, quarter),
   );
   await _deliverPdf(
     controller,
     'BAS ${_slug(ws.businessName)} ${ws.fy} $period.pdf',
     bytes,
     subject: 'BAS ${ws.fy} $period — ${ws.businessName}',
+  );
+}
+
+/// The monthly GST and PAYG report for one month (index into the July-first
+/// list). It is not part of the quarterly BAS.
+Future<void> shareMonthlyPdf(AppController controller, int monthIndex) async {
+  final ws = controller.worksheet!;
+  final months = bas.monthlyBas(
+    income: controller.income,
+    expenses: controller.expenses,
+    wages: controller.wages,
+    fyEnd: ws.taxYear,
+  );
+  final month = bas.monthFullNames[monthIndex];
+  final bytes = pdf.monthlyPdfBytes(
+    businessName: ws.businessName,
+    abn: ws.abn,
+    fyEnd: ws.taxYear,
+    month: month,
+    values: months[monthIndex].values,
+  );
+  await _deliverPdf(
+    controller,
+    'BAS_monthly_${month}_${ws.fy}.pdf',
+    bytes,
+    subject: 'Monthly BAS $month ${ws.fy} — ${ws.businessName}',
   );
 }
 

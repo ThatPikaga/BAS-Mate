@@ -63,7 +63,9 @@ class _RecordsScreenState extends State<RecordsScreen> {
     ],
     _ => const [
       ('Total wages', 'wage'),
-      ('PAYG', 'withheld'),
+      ('PAYG', 'payg'),
+      ('No ABN', 'no_abn'),
+      ('Other', 'other'),
       ('Super', 'superannuation'),
     ],
   };
@@ -595,12 +597,15 @@ class _RecordsScreenState extends State<RecordsScreen> {
                               color: context.scheme.onSurfaceVariant,
                             ),
                           ),
-                          Text(
-                            money(_sumOf(rows, key)),
-                            style: moneyStyle(
-                              context,
-                              size: 13,
-                              weight: FontWeight.w800,
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              money(_sumOf(rows, key)),
+                              style: moneyStyle(
+                                context,
+                                size: 13,
+                                weight: FontWeight.w800,
+                              ),
                             ),
                           ),
                         ],
@@ -616,7 +621,7 @@ class _RecordsScreenState extends State<RecordsScreen> {
   }
 
   double _sumOf(List<Map<String, Object?>> rows, String key) =>
-      rows.fold(0.0, (sum, row) => sum + asDouble(row[key]));
+      rows.fold(0.0, (sum, row) => sum + reports.recordMoney(row, key));
 
   /// Shown instead of the totals while rows are selected.
   Widget _selectionBar(BuildContext context, List<int> ids) {
@@ -750,7 +755,7 @@ class _RecordsScreenState extends State<RecordsScreen> {
     final highlighted = !selected && _matchesSearch(row);
     final name = reports.recordTitle(_kind, row);
     final columns = _moneyColumns;
-    final amount = asDouble(row[columns.first.$2]);
+    final amount = reports.recordMoney(row, columns.first.$2);
     final notes = (row['notes'] ?? '').toString().trim();
     final detail = [
       shortDate(row['entry_date'].toString()),
@@ -765,7 +770,7 @@ class _RecordsScreenState extends State<RecordsScreen> {
     ].where((part) => part.isNotEmpty).join('  ·  ');
     final secondary = [
       for (final (label, key) in columns.skip(1))
-        '$label ${money(asDouble(row[key]))}',
+        '$label ${money(reports.recordMoney(row, key))}',
     ].join('  ·  ');
     final scheme = context.scheme;
     return Material(

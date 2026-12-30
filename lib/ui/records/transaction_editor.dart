@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/bas.dart' as bas;
 import '../../core/money.dart';
+import '../../core/repeats.dart' as repeats;
 import '../../data/app_controller.dart';
 import '../../data/qbs_database.dart';
 import '../../services/sound_service.dart';
@@ -43,7 +44,11 @@ class _TxnEditorState extends State<_TxnEditor> {
   String _category = '';
   String _incomeType = 'Income with GST';
   String _expenseType = 'Non-Capital Expense';
-  String _withheldType = 'PAYG Tax Withheld';
+  String _withheldType = bas.defaultWithheldType;
+  // Repeats applies to new entries only. Never adds the entry once.
+  String _repeat = 'Never';
+  String _every = '';
+  DateTime? _until;
   bool _superAuto = true;
   bool _saving = false;
   String? _error;
@@ -89,7 +94,7 @@ class _TxnEditorState extends State<_TxnEditor> {
       _expenseType = row['expense_type']?.toString() ?? _expenseType;
     }
     if (kind == 'wages' && row != null) {
-      _withheldType = row['withheld_type']?.toString() ?? _withheldType;
+      _withheldType = bas.normaliseWithheldType(row['withheld_type']);
       _superAuto = false;
     }
     if (isEdit && _date.trim().isEmpty) {
@@ -194,6 +199,10 @@ class _TxnEditorState extends State<_TxnEditor> {
                       _dateField(context, quarter, ws),
                     ],
                     const SizedBox(height: 14),
+                    if (!isEdit) ...[
+                      _repeatSection(context, ws),
+                      const SizedBox(height: 14),
+                    ],
                     FieldGroup(
                       label: 'Notes',
                       child: TextFormField(
@@ -255,6 +264,7 @@ class _TxnEditorState extends State<_TxnEditor> {
             const SizedBox(width: 8),
             Expanded(
               child: TextFormField(
+                key: const Key('txn-amount'),
                 controller: _amount,
                 focusNode: _amountFocus,
                 keyboardType: const TextInputType.numberWithOptions(
@@ -590,7 +600,7 @@ class _TxnEditorState extends State<_TxnEditor> {
         FieldGroup(
           label: 'Withheld type',
           child: _choiceWrap(
-            ['PAYG Tax Withheld', 'Other Amounts Withheld', 'No withholding'],
+            bas.withheldTypes,
             selected: _withheldType,
             onChanged: (value) => setState(() => _withheldType = value),
           ),
@@ -719,15 +729,7 @@ class _TxnEditorState extends State<_TxnEditor> {
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
                 : const Icon(Icons.check, size: 20),
-            label: Text(
-              isEdit
-                  ? 'Save changes'
-                  : 'Add ${kind == 'income'
-                        ? 'income'
-                        : kind == 'expenses'
-                        ? 'expense'
-                        : 'wage'}',
-            ),
+            label: Text(_addLabel(_entryDates().length)),
           ),
           if (!isEdit)
             TextButton.icon(
@@ -787,6 +789,164 @@ class _TxnEditorState extends State<_TxnEditor> {
         ],
       ],
     );
+  }
+
+  /// Dates a new entry is added on: the entry date, plus any repeats.
+  List<DateTime> _entryDates() {
+    final start = bas.parseLooseDate(_date) ?? DateTime.now();
+    return repeats.repeatDates(
+      start: start,
+      mode: _repeat,
+      every: _every,
+      until: _until,
+    );
+  }
+
+  String _addLabel(int count) {
+    if (isEdit) return 'Save changes';
+    if (count > 1) return 'Add $count entries';
+    return 'Add ${kind == 'income'
+        ? 'income'
+        : kind == 'expenses'
+        ? 'expense'
+        : 'wage'}';
+  }
+
+  void _setRepeat(String mode) {
+    setState(() {
+      _repeat = mode;
+      if (mode == 'Never') {
+        _every = '';
+        _until = null;
+      } else {
+        _every = repeats.repeatEveryOptions[mode]!.first;
+        _until ??= repeats.addMonthsClamped(DateTime.now(), 1);
+      }
+    });
+  }
+
+  Widget _repeatSection(BuildContext context, Worksheet ws) {
+    final off = _repeat == 'Never';
+    final everyChoices = repeats.repeatEveryOptions[_repeat] ?? const <String>[];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        FieldGroup(
+          label: 'Repeats',
+          child: _choiceWrap(
+            repeats.repeatChoices,
+            selected: _repeat,
+            onChanged: _setRepeat,
+          ),
+        ),
+        const SizedBox(height: 10),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: FieldGroup(
+                label: 'Repeats Every',
+                child: DropdownButtonFormField<String>(
+                  key: ValueKey('repeat-every-$_repeat'),
+                  initialValue: off ? null : _every,
+                  isExpanded: true,
+                  decoration: const InputDecoration(isDense: true),
+                  items: [
+                    for (final choice in everyChoices)
+                      DropdownMenuItem(
+                        value: choice,
+                        child: Text(choice),
+                      ),
+                  ],
+                  onChanged: off
+                      ? null
+                      : (value) {
+                          if (value != null) setState(() => _every = value);
+                        },
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: FieldGroup(
+                label: 'Repeats Until',
+                child: _untilField(context, ws, disabled: off),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _untilField(
+    BuildContext context,
+    Worksheet ws, {
+    required bool disabled,
+  }) {
+    final scheme = context.scheme;
+    final text = disabled
+        ? ''
+        : (_until == null ? 'Choose a date' : longDate(bas.isoDate(_until!)));
+    return Material(
+      color:
+          Theme.of(context).inputDecorationTheme.fillColor ?? scheme.surface,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        key: const Key('repeat-until'),
+        borderRadius: BorderRadius.circular(14),
+        onTap: disabled ? null : () => _pickUntil(ws),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: scheme.outline.withValues(alpha: disabled ? 0.35 : 1),
+            ),
+          ),
+          child: Row(
+            children: [
+              Icon(
+                Icons.calendar_today_outlined,
+                size: 18,
+                color: disabled
+                    ? scheme.onSurfaceVariant.withValues(alpha: 0.4)
+                    : scheme.onSurfaceVariant,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  text,
+                  style: context.text.bodyMedium!.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _pickUntil(Worksheet ws) async {
+    final first = DateTime(ws.taxYear - 3, 7, 1);
+    final last = DateTime(ws.taxYear + 3, 6, 30);
+    var initial = _until ?? repeats.addMonthsClamped(DateTime.now(), 1);
+    if (initial.isBefore(first)) initial = first;
+    if (initial.isAfter(last)) initial = last;
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: initial,
+      firstDate: first,
+      lastDate: last,
+      helpText: 'Repeat until',
+      fieldLabelText: 'Date (d/m/yyyy)',
+      initialEntryMode: DatePickerEntryMode.calendarOnly,
+    );
+    if (picked != null) {
+      setState(() => _until = DateTime(picked.year, picked.month, picked.day));
+    }
   }
 
   Future<void> _pickCategory(
@@ -897,6 +1057,52 @@ class _TxnEditorState extends State<_TxnEditor> {
     }
   }
 
+  /// The shared "possible duplicate" prompt. Cancel skips that entry.
+  Future<bool> _confirmDuplicate(
+    Map<String, Object?> duplicate, {
+    required bool isEdit,
+  }) async {
+    final label = kind == 'income'
+        ? 'income'
+        : kind == 'expenses'
+        ? 'expense'
+        : 'wage';
+    final nameKey = kind == 'wages'
+        ? 'employee'
+        : kind == 'income'
+        ? 'income_category'
+        : 'expense_category';
+    final amountKey = kind == 'wages' ? 'wage' : 'amount';
+    final dupDate = (duplicate['entry_date'] ?? '').toString();
+    final dupName = (duplicate[nameKey] ?? '').toString();
+    final dupAmount = asDouble(duplicate[amountKey]);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        key: const Key('duplicate-dialog'),
+        title: const Text('Possible duplicate'),
+        content: Text(
+          "You've already entered this $label:\n\n"
+          "$dupDate · $dupName · ${money(dupAmount)}\n\n"
+          "Do you still want to ${isEdit ? 'save this duplicate' : 'add this duplicate'}?",
+        ),
+        actions: [
+          TextButton(
+            key: const Key('duplicate-cancel'),
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            key: const Key('duplicate-confirm'),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(isEdit ? 'Save anyway' : 'Add anyway'),
+          ),
+        ],
+      ),
+    );
+    return confirmed == true;
+  }
+
   Future<void> _save({required bool keepOpen}) async {
     if (!(_formKey.currentState?.validate() ?? true)) return;
     final amount = parseAmount(_amount.text);
@@ -912,74 +1118,45 @@ class _TxnEditorState extends State<_TxnEditor> {
       );
       return;
     }
-    final data = <String, Object?>{
-      'entry_date': _date,
-      'notes': _notes.text.trim(),
-    };
+    final fields = <String, Object?>{'notes': _notes.text.trim()};
     if (kind == 'income') {
-      data['income_category'] = _category;
-      data['income_type'] = _incomeType;
-      data['amount'] = amount;
+      fields['income_category'] = _category;
+      fields['income_type'] = _incomeType;
+      fields['amount'] = amount;
     } else if (kind == 'expenses') {
-      data['expense_category'] = _category;
-      data['expense_type'] = _expenseType;
-      data['amount'] = amount;
-      data['business_use'] = (parseAmount(_businessUse.text) ?? 100)
+      fields['expense_category'] = _category;
+      fields['expense_type'] = _expenseType;
+      fields['amount'] = amount;
+      fields['business_use'] = (parseAmount(_businessUse.text) ?? 100)
           .clamp(0, 100)
           .round();
     } else {
-      data['employee'] = _category;
-      data['wage'] = amount;
-      data['withheld_type'] = _withheldType;
-      data['withheld'] = roundCents(parseAmount(_withheld.text) ?? 0);
-      data['superannuation'] = roundCents(parseAmount(_super.text) ?? 0);
+      fields['employee'] = _category;
+      fields['wage'] = amount;
+      fields['withheld_type'] = _withheldType;
+      fields['withheld'] = roundCents(parseAmount(_withheld.text) ?? 0);
+      fields['superannuation'] = roundCents(parseAmount(_super.text) ?? 0);
     }
 
+    if (isEdit) {
+      await _saveEdit(fields);
+    } else {
+      await _saveNew(fields, keepOpen: keepOpen);
+    }
+  }
+
+  /// Edit one existing row. Repeats never apply here.
+  Future<void> _saveEdit(Map<String, Object?> fields) async {
+    final data = {...fields, 'entry_date': _date};
+    final rowId = asInt(widget.row!['id']);
     final duplicate = controller.findDuplicateTransaction(
       kind,
       data,
-      excludeId: isEdit ? asInt(widget.row!['id']) : null,
+      excludeId: rowId,
     );
     if (duplicate != null) {
-      final label = kind == 'income'
-          ? 'income'
-          : kind == 'expenses'
-          ? 'expense'
-          : 'wage';
-      final nameKey = kind == 'wages'
-          ? 'employee'
-          : kind == 'income'
-          ? 'income_category'
-          : 'expense_category';
-      final amountKey = kind == 'wages' ? 'wage' : 'amount';
-      final dupDate = (duplicate['entry_date'] ?? '').toString();
-      final dupName = (duplicate[nameKey] ?? '').toString();
-      final dupAmount = asDouble(duplicate[amountKey]);
-      final confirmed = await showDialog<bool>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          key: const Key('duplicate-dialog'),
-          title: const Text('Possible duplicate'),
-          content: Text(
-            "You've already entered this $label:\n\n"
-            "$dupDate · $dupName · ${money(dupAmount)}\n\n"
-            "Do you still want to ${isEdit ? 'save this duplicate' : 'add this duplicate'}?",
-          ),
-          actions: [
-            TextButton(
-              key: const Key('duplicate-cancel'),
-              onPressed: () => Navigator.of(ctx).pop(false),
-              child: const Text('Cancel'),
-            ),
-            TextButton(
-              key: const Key('duplicate-confirm'),
-              onPressed: () => Navigator.of(ctx).pop(true),
-              child: Text(isEdit ? 'Save anyway' : 'Add anyway'),
-            ),
-          ],
-        ),
-      );
-      if (confirmed != true) return;
+      final confirmed = await _confirmDuplicate(duplicate, isEdit: true);
+      if (!confirmed) return;
       if (!mounted) return;
     }
 
@@ -987,49 +1164,93 @@ class _TxnEditorState extends State<_TxnEditor> {
       _saving = true;
       _error = null;
     });
-
     try {
-      if (isEdit) {
-        controller.updateTransaction(kind, asInt(widget.row!['id']), data);
-        controller.playSound(AppSound.success);
-        if (mounted) Navigator.of(context).pop();
-        if (mounted) {
-          ScaffoldMessenger.of(context)
-              .showSnackBar(const SnackBar(content: Text('Changes saved')));
-        }
-      } else {
-        controller.addTransaction(kind, data);
-        controller.playSound(AppSound.success);
-        if (!mounted) return;
-        final label = kind == 'income'
-            ? 'Income'
-            : kind == 'expenses'
-            ? 'Expense'
-            : 'Wage';
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('$label added · backup kept'),
-            duration: const Duration(seconds: 2),
-          ),
-        );
-        if (keepOpen) {
-          setState(() {
-            _saving = false;
-            _amount.clear();
-            _notes.clear();
-            _error = null;
-            if (kind == 'wages' && _superAuto) _super.clear();
-          });
-          _amountFocus.requestFocus();
-        } else {
-          Navigator.of(context).pop();
-        }
+      controller.updateTransaction(kind, rowId, data);
+      controller.playSound(AppSound.success);
+      if (mounted) Navigator.of(context).pop();
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('Changes saved')));
       }
     } catch (error) {
       setState(() {
         _saving = false;
         _error = error.toString();
       });
+    }
+  }
+
+  /// Add the entry on every repeat date. Each date is checked for duplicates
+  /// against the rows already on the worksheet, so an earlier date in the
+  /// same batch counts too.
+  Future<void> _saveNew(
+    Map<String, Object?> fields, {
+    required bool keepOpen,
+  }) async {
+    final dates = _entryDates();
+    setState(() => _error = null);
+    var added = 0;
+    var skipped = 0;
+    try {
+      for (final date in dates) {
+        final data = {...fields, 'entry_date': bas.isoDate(date)};
+        final duplicate = controller.findDuplicateTransaction(kind, data);
+        if (duplicate != null) {
+          final confirmed = await _confirmDuplicate(duplicate, isEdit: false);
+          if (!mounted) return;
+          if (!confirmed) {
+            skipped++;
+            continue;
+          }
+        }
+        controller.addTransaction(kind, data);
+        added++;
+      }
+    } catch (error) {
+      if (mounted) setState(() => _error = error.toString());
+      return;
+    }
+    if (!mounted) return;
+    if (added == 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No entries added (duplicates skipped)')),
+      );
+      return;
+    }
+    controller.playSound(AppSound.success);
+    final label = kind == 'income'
+        ? 'Income'
+        : kind == 'expenses'
+        ? 'Expense'
+        : 'Wage';
+    final skippedText = skipped == 0
+        ? ''
+        : ' ($skipped duplicate${skipped == 1 ? '' : 's'} skipped)';
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          added == 1 && skipped == 0
+              ? '$label added · backup kept'
+              : 'Added $added ${added == 1 ? 'entry' : 'entries'}'
+                    '$skippedText · backup kept',
+        ),
+        duration: const Duration(seconds: 2),
+      ),
+    );
+    if (keepOpen) {
+      setState(() {
+        _amount.clear();
+        _notes.clear();
+        _error = null;
+        if (kind == 'wages' && _superAuto) _super.clear();
+        _repeat = 'Never';
+        _every = '';
+        _until = null;
+      });
+      _amountFocus.requestFocus();
+    } else {
+      Navigator.of(context).pop();
     }
   }
 

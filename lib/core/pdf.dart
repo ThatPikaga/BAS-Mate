@@ -12,7 +12,7 @@ import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'abn.dart';
+import 'app_version.dart';
 import 'bas.dart' as bas;
 import 'money.dart';
 import 'reports.dart';
@@ -539,7 +539,7 @@ class _Pdf {
     );
     objs[infoNum] = latin1.encode(
       '<< /Title (${_esc(_clean(title))}) /Author (OpenAusBAS) '
-      '/Creator (OpenAusBAS 0.7.0) /CreationDate (${_pdfDate()}) >>',
+      '/Creator ($basAppName ${appVersionText()}) /CreationDate (${_pdfDate()}) >>',
     );
 
     final out = <int>[];
@@ -888,178 +888,576 @@ Uint8List tablePdfBytes({
 }
 
 // ---------------------------------------------------------------------------
-// BAS summary PDF
+// BAS statement and monthly report. The layout follows the desktop pdf.py:
+// header block, GST, PAYG and wages columns, amounts owing and owed, payment
+// or refund, then the OpenAusBAS footer. Fields follow the chosen BAS form.
 // ---------------------------------------------------------------------------
 
+const double _basRightCol = 300.0; // left edge of the right-hand column
+const double _basCodeOff = 140.0; // code offset from a column's left edge
+const double _basAmountOff = 168.0; // amount offset from a column's left edge
+const double _basLabelW = 134.0; // widest label before it shrinks
+const double _basColW = 198.0; // length of a rule under one column
+const double _basRow = 17.0; // line height of a figure row
+const double _basText = 9.5;
+const double _basHead = 11.5;
+const String basAppName = 'OpenAusBAS';
+const String basProjectUrl = 'https://github.com/ThatPikaga/OpenAusBAS';
+
+// Owing and owed rows, paired by position as on the form. Null is no entry.
+const List<(String, String)> _oweRows = [
+  ('1A', 'GST on sales'),
+  ('1C', 'Wine Equalisation Tax'),
+  ('1E', 'Luxury Car Tax'),
+  ('4', 'PAYG Tax Withheld'),
+  ('5A', 'PAYG Income Tax Instalment'),
+  ('6A', 'Fringe Benefits Tax Instalment'),
+  ('7', 'Deferred Company instalment'),
+  ('7C', 'Fuel Tax Over Claim'),
+];
+const List<(String, String)?> _owedRows = [
+  ('1B', 'GST on purchases'),
+  ('1D', 'WET Refundable'),
+  ('1F', 'LCT Refundable'),
+  null,
+  ('5B', 'Credit from PAYG Variation'),
+  ('6B', 'Credit from FBT Variation'),
+  null,
+  ('7D', 'Fuel Tax Credit'),
+];
+
+const List<String> _calendarMonths = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
+
+const List<String> _weekdayNames = [
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+  'Sunday',
+];
+
+String _moneyTxt(num value) => money(roundCents(value));
+
+/// '51 824 753 556' for an 11-digit ABN; the trimmed text otherwise.
+String _abnText(String abn) {
+  final digits = abn.replaceAll(RegExp(r'\D'), '');
+  if (digits.length == 11) {
+    return '${digits.substring(0, 2)} ${digits.substring(2, 5)} '
+        '${digits.substring(5, 8)} ${digits.substring(8)}';
+  }
+  return abn.trim().isEmpty ? 'n/a' : abn.trim();
+}
+
+String _taxYearText(int fyEnd) => '${fyEnd - 1} - $fyEnd';
+
+/// "Tax Year Summary 2026 - 2027", or "Quarter 1 Jul-Sep 2026".
+String basPeriodText(int fyEnd, int? quarter) {
+  if (quarter == null) return 'Tax Year Summary ${_taxYearText(fyEnd)}';
+  final year = quarter <= 2 ? fyEnd - 1 : fyEnd;
+  final span = bas.quarterMonths[quarter]!.replaceAll('\u2013', '-');
+  return 'Quarter $quarter $span $year';
+}
+
+/// "Wednesday, December 30, 2026 1:22 PM" for the footer.
+String _printStamp(DateTime now) {
+  final hour = now.hour % 12 == 0 ? 12 : now.hour % 12;
+  final minute = now.minute.toString().padLeft(2, '0');
+  final half = now.hour < 12 ? 'AM' : 'PM';
+  return '${_weekdayNames[now.weekday - 1]}, '
+      '${_calendarMonths[now.month - 1]} ${now.day}, ${now.year} '
+      '$hour:$minute $half';
+}
+
+void _basRule(_Pdf pdf, double y, [double? x1, double? x2]) {
+  pdf.line(
+    x1 ?? _mLeft,
+    y,
+    x2 ?? pdf.pageWidth - _mRight,
+    y,
+    lineWidth: 0.6,
+    gray: 0.45,
+  );
+}
+
+void _basSection(_Pdf pdf, double x, double y, String text) {
+  pdf.text(x, y, text, size: _basHead, bold: true, gray: 0.2);
+}
+
+/// One figure row: label, bold code and amount in fixed columns from [x].
+void _basItem(
+  _Pdf pdf,
+  double x,
+  double y,
+  String label, {
+  String? code,
+  String? value,
+  bool boldValue = false,
+}) {
+  var size = _basText;
+  if (textWidth(label, size: size) > _basLabelW) size = 8.5;
+  pdf.text(x, y, _fitText(label, _basLabelW, size), size: size, gray: 0.1);
+  if (code != null) {
+    pdf.text(x + _basCodeOff, y, code, size: _basText, bold: true, gray: 0.1);
+  }
+  if (value != null) {
+    pdf.text(
+      x + _basAmountOff,
+      y,
+      value,
+      size: _basText,
+      bold: boldValue,
+      gray: 0.1,
+    );
+  }
+}
+
+void _basHeader(
+  _Cursor c, {
+  required String businessName,
+  required String abn,
+  required int fyEnd,
+  required String title,
+  required String period,
+}) {
+  c.pdf.text(_mLeft, c.y, title, size: 15, bold: true, gray: 0.15);
+  c.y += 22;
+  for (final (label, value) in [
+    ('Business Name', businessName),
+    ('ABN', _abnText(abn)),
+    ('Tax Year', _taxYearText(fyEnd)),
+    ('Time Period', period),
+  ]) {
+    c.pdf.text(_mLeft, c.y, label, size: _basText, gray: 0.25);
+    c.pdf.text(_mLeft + _basCodeOff, c.y, value, size: _basText, gray: 0.25);
+    c.y += 15;
+  }
+  c.y += 3;
+  _basRule(c.pdf, c.y);
+  c.y += 14;
+}
+
+/// OpenAusBAS branding, the version from the app build, the print time and
+/// the project address.
+void _basFooter(_Cursor c, DateTime now, String version) {
+  c.ensure(70);
+  c.y += 6;
+  for (final (text, size, bold, gray) in [
+    (basAppName, 9.5, true, 0.2),
+    ('$basAppName version $version', 8.0, false, 0.35),
+    (_printStamp(now), 8.0, false, 0.35),
+    (basProjectUrl, 8.0, false, 0.35),
+  ]) {
+    c.pdf.text(_mLeft, c.y, text, size: size, bold: bold, gray: gray);
+    c.y += 11;
+  }
+}
+
+/// Renders a BAS statement like the desktop report.
+///
+/// [values] is `computeBas` output for the quarter (or the year when [quarter]
+/// is null). [form] is a key of [bas.formCodes] and picks the optional fields.
+/// [gstOptions] lists the GST options in use; the annual export can list
+/// several. [paygSet] says whether the quarter has a PAYG instalment option;
+/// null works it out from 5A. [printedAt] and [appVersion] default to now and
+/// the app version.
 Uint8List basPdfBytes({
   required String businessName,
   required String abn,
   required int fyEnd,
   int? quarter,
   required Map<String, double> values,
-  Map<String, double>? options,
-  double? superAmount,
-  double? superRate,
-  String checkedOn = '',
-  String? note,
+  String form = bas.defaultForm,
+  List<int> gstOptions = const [1],
+  bool? paygSet,
+  DateTime? printedAt,
+  String? appVersion,
 }) {
   final pdf = _Pdf();
   final c = _Cursor(pdf);
-  final usable = pdf.pageWidth - _mLeft - _mRight;
-  final fy = fyLabel(fyEnd);
-  final period = quarter == null ? 'Annual' : bas.quarterNames[quarter]!;
-  var title = 'BAS - $businessName - FY $fy';
-  title += quarter == null
-      ? ' - Annual summary'
-      : ' - ${bas.quarterNames[quarter]!.replaceAll('\u2013', '-')}';
+  final chosen = {
+    for (final o in gstOptions)
+      if (bas.gstOptionLabels.containsKey(o)) o,
+  }.toList()..sort();
+  final options = chosen.isEmpty ? [1] : chosen;
+  double val(String key) => values[key] ?? 0.0;
+  final payg = paygSet ?? (quarter == null || val('5A').abs() >= 0.005);
+  final hasWages = bas.formHasWages(form);
+  final title =
+      'BAS - $businessName - FY ${fyLabel(fyEnd)}'
+      '${quarter == null ? ' - Annual summary' : ' - ${bas.quarterNames[quarter]!.replaceAll('\u2013', '-')}'}';
 
-  pdf.text(_mLeft, c.y, title, size: 15, bold: true);
-  c.y += 20;
-  pdf.text(
-    _mLeft,
-    c.y,
-    'ABN: ${abn.trim().isEmpty ? 'n/a' : abn.trim()}',
-    size: 9.5,
-    gray: 0.25,
+  _basHeader(
+    c,
+    businessName: businessName,
+    abn: abn,
+    fyEnd: fyEnd,
+    title: 'BUSINESS ACTIVITY STATEMENT',
+    period: basPeriodText(fyEnd, quarter),
   );
-  pdf.textRight(
-    pdf.pageWidth - _mRight,
-    c.y,
-    'Period: $period',
-    size: 9,
-    gray: 0.35,
-  );
-  c.y += 14;
-  if (options != null && options.isNotEmpty) {
-    final keys = options.keys.toList()..sort();
-    final opt = keys
-        .map((k) {
-          final value = options[k]!;
-          final formatted = value == value.roundToDouble()
-              ? value.toStringAsFixed(0)
-              : value.toStringAsFixed(2);
-          return '$k: $formatted';
-        })
-        .join(', ');
-    pdf.text(_mLeft, c.y, 'Options: $opt', size: 9, gray: 0.35);
-    c.y += 13;
-  }
-  c.y += 3;
-  pdf.line(_mLeft, c.y, pdf.pageWidth - _mRight, c.y);
-  c.y += 16;
 
-  const groups = <(String, List<String>)>[
-    ('GST', ['G1', 'G2', 'G3', '1A', '1B', 'G10', 'G11']),
-    ('PAYG and wages', ['W1', 'W2', 'W3', 'W4', 'W5']),
-    (
-      'Other',
-      ['5A', '5B', '6A', '6B', '7', '1C', '1D', '1E', '1F', '7C', '7D'],
-    ),
-    ('Totals', ['8A', '8B', '9']),
-  ];
-  final xVal = pdf.pageWidth - _mRight - 6;
-  for (final group in groups) {
-    c.ensure(30);
-    pdf.text(
-      _mLeft,
-      c.y,
-      group.$1.toUpperCase(),
-      size: 9,
-      bold: true,
-      gray: 0.35,
-    );
-    c.y += 13;
-    for (final key in group.$2) {
-      final value = values[key] ?? 0.0;
-      if (value.abs() < 1e-9 && !const ['8A', '8B', '9'].contains(key)) {
-        continue;
-      }
-      c.ensure(16);
-      final label = bas.basLabels[key] ?? key;
-      pdf.text(_mLeft + 6, c.y, '$label ($key)', size: 10);
-      pdf.textRight(xVal, c.y, _fmtMoney(value), size: 10, bold: key == '9');
-      pdf.line(
+  // ---- GST -----------------------------------------------------------------
+  c.ensure(120);
+  _basSection(pdf, _mLeft, c.y, 'GST');
+  c.y += 18;
+  final labelled = quarter != null || options.length > 1 || options.first != 1;
+  for (final opt in options) {
+    if (labelled) {
+      c.ensure(_basRow);
+      pdf.text(
         _mLeft,
-        c.y + 5,
-        pdf.pageWidth - _mRight,
-        c.y + 5,
-        lineWidth: 0.25,
-        gray: 0.85,
+        c.y,
+        bas.gstOptionLabels[opt]!,
+        size: _basText,
+        gray: 0.1,
       );
-      c.y += 16;
+      c.y += _basRow;
     }
-    c.y += 8;
+    if (opt == 1) {
+      const lines = [
+        ('Total Sales', 'G1'),
+        ('Export Sales', 'G2'),
+        ('Other GST-free Sales', 'G3'),
+        ('Capital Purchases', 'G10'),
+        ('Non-Capital Purchases', 'G11'),
+      ];
+      for (final (label, code) in lines) {
+        if (code == 'G2') {
+          c.ensure(_basRow);
+          _basItem(pdf, _mLeft, c.y, 'Does G1 Include GST?', value: 'No');
+          c.y += _basRow;
+        }
+        c.ensure(_basRow);
+        _basItem(
+          pdf,
+          _mLeft,
+          c.y,
+          label,
+          code: code,
+          value: _moneyTxt(val(code)),
+        );
+        c.y += _basRow;
+      }
+    } else if (opt == 2) {
+      for (final note in bas.gstOption2Notes) {
+        for (final line in _wrapPx(
+          note,
+          pdf.pageWidth - _mLeft - _mRight,
+          size: _basText,
+        )) {
+          c.ensure(13);
+          pdf.text(_mLeft, c.y, line, size: _basText, gray: 0.1);
+          c.y += 13;
+        }
+      }
+      c.y += 4;
+    } else {
+      c.ensure(_basRow * 4);
+      _basItem(
+        pdf,
+        _mLeft,
+        c.y,
+        'GST Instalment',
+        code: 'G21',
+        value: _moneyTxt(val('G21')),
+      );
+      c.y += _basRow;
+      if (val('G22') != 0) {
+        _basItem(
+          pdf,
+          _mLeft,
+          c.y,
+          'Est. GST for year',
+          code: 'G22',
+          value: _moneyTxt(val('G22')),
+        );
+        c.y += _basRow;
+      }
+      if (val('G23') != 0) {
+        _basItem(
+          pdf,
+          _mLeft,
+          c.y,
+          'Varied GST instalment',
+          code: 'G23',
+          value: _moneyTxt(val('G23')),
+        );
+        c.y += _basRow;
+      }
+      if (val('G24') != 0) {
+        final code = val('G24').round();
+        final reason = [
+          for (final (number, text) in bas.reasonCodes)
+            if (number == code) text,
+        ];
+        _basItem(
+          pdf,
+          _mLeft,
+          c.y,
+          'Reason code for variation',
+          code: 'G24',
+          value: reason.isEmpty ? '$code' : reason.first,
+        );
+        c.y += _basRow;
+      }
+    }
   }
+  _basRule(pdf, c.y);
+  c.y += 14;
 
-  if (superAmount != null && superRate != null) {
-    c.ensure(24);
+  // ---- PAYG instalments and wages -----------------------------------------
+  c.ensure(150);
+  _basSection(pdf, _mLeft, c.y, 'PAYG INCOME TAX INSTALMENTS');
+  if (hasWages) {
+    _basSection(pdf, _basRightCol, c.y, 'WAGES AND WITHHOLDING');
+  }
+  c.y += 18;
+  final y0 = c.y;
+  if (quarter == null) {
+    _basItem(
+      pdf,
+      _mLeft,
+      y0,
+      'Annual PAYG income tax',
+      code: '5A',
+      value: _moneyTxt(val('5A')),
+    );
+  } else if (payg) {
+    _basItem(
+      pdf,
+      _mLeft,
+      y0,
+      'PAYG Income Tax Instalment',
+      code: '5A',
+      value: _moneyTxt(val('5A')),
+    );
+  } else {
     pdf.text(
       _mLeft,
-      c.y,
-      'Superannuation estimate @ ${(superRate * 100).toStringAsFixed(1)}%: '
-      '${_fmtMoney(superAmount)}',
-      size: 9.5,
-      gray: 0.25,
+      y0,
+      'No PAYG tax instalment option set',
+      size: _basText,
+      gray: 0.1,
     );
-    c.y += 16;
   }
+  var bottom = y0;
+  if (hasWages) {
+    var wy = y0;
+    for (final (label, code) in const [
+      ('Total Salary and Wages', 'W1'),
+      ('Amount Withheld from W1', 'W2'),
+      ('Withheld no ABN Quoted', 'W4'),
+      ('Other Amounts Withheld', 'W3'),
+    ]) {
+      _basItem(
+        pdf,
+        _basRightCol,
+        wy,
+        label,
+        code: code,
+        value: _moneyTxt(val(code)),
+      );
+      wy += _basRow;
+    }
+    final ruleY = wy - _basRow + 6;
+    _basRule(pdf, ruleY, _basRightCol, _basRightCol + _basColW);
+    _basItem(
+      pdf,
+      _basRightCol,
+      ruleY + 14,
+      'Total Withheld (W2+W4+W3)',
+      code: 'W5',
+      value: _moneyTxt(val('W5')),
+    );
+    bottom = ruleY + 14;
+  }
+  c.y = bottom + _basRow;
+  _basRule(pdf, c.y);
+  c.y += 14;
 
-  final status = validAbn(abn) ? 'valid' : 'INVALID - check digits';
-  c.ensure(12);
-  pdf.text(_mLeft, c.y, 'ABN checksum: $status', size: 8, gray: 0.4);
-  c.y += 11;
+  // ---- amounts owing and owed ------------------------------------------------
+  c.ensure(200);
+  final gstLabel = options.contains(3) ? 'GST Instalment' : 'GST on sales';
+  _basSection(pdf, _mLeft, c.y, 'AMOUNTS YOU OWE THE ATO');
+  _basSection(pdf, _basRightCol, c.y, 'AMOUNTS THE ATO OWES YOU');
+  c.y += 18;
+  for (var i = 0; i < _oweRows.length; i++) {
+    final owe = _oweRows[i];
+    final owed = _owedRows[i];
+    final left = bas.formShows(form, owe.$1) ? owe : null;
+    final right = owed != null && bas.formShows(form, owed.$1) ? owed : null;
+    if (left == null && right == null) continue;
+    c.ensure(_basRow);
+    if (left != null) {
+      _basItem(
+        pdf,
+        _mLeft,
+        c.y,
+        left.$1 == '1A' ? gstLabel : left.$2,
+        code: left.$1,
+        value: _moneyTxt(val(bas.tokenValue[left.$1] ?? left.$1)),
+      );
+    }
+    if (right != null) {
+      _basItem(
+        pdf,
+        _basRightCol,
+        c.y,
+        right.$2,
+        code: right.$1,
+        value: _moneyTxt(val(right.$1)),
+      );
+    }
+    c.y += _basRow;
+  }
+  c.y += 2;
+  _basRule(pdf, c.y, _mLeft, _mLeft + _basColW);
+  _basRule(pdf, c.y, _basRightCol, _basRightCol + _basColW);
+  c.y += 13;
+  _basItem(pdf, _mLeft, c.y, 'Total', code: '8A', value: _moneyTxt(val('8A')));
+  _basItem(
+    pdf,
+    _basRightCol,
+    c.y,
+    'Total',
+    code: '8B',
+    value: _moneyTxt(val('8B')),
+  );
+  c.y += _basRow + 4;
+  _basRule(pdf, c.y);
+  c.y += 14;
 
-  c.ensure(12);
+  // ---- payment or refund ---------------------------------------------------
+  c.ensure(110);
+  final nine = val('9');
+  final payable = nine > 0.005;
+  _basSection(pdf, _mLeft, c.y, 'PAYMENT OR REFUND?');
   pdf.text(
+    _basRightCol,
+    c.y,
+    payable
+        ? 'This amount is payable to the ATO'
+        : 'This amount is refundable to you from the ATO',
+    size: _basText,
+    gray: 0.1,
+  );
+  c.y += 19;
+  _basItem(
+    pdf,
     _mLeft,
     c.y,
-    'Rules checked on: ${checkedOn.isEmpty ? 'bundled' : checkedOn}',
-    size: 8,
-    gray: 0.45,
+    'Is 8A more than 8B?',
+    value: payable ? 'YES' : 'NO',
   );
-  c.y += 20;
+  _basItem(
+    pdf,
+    _basRightCol,
+    c.y,
+    payable ? 'Amount You Owe' : 'Your Refund Amount',
+    code: '9',
+    value: _moneyTxt(nine.abs()),
+  );
+  c.y += _basRow + 6;
+  _basRule(pdf, c.y);
+  c.y += 14;
 
-  c.ensure(18);
-  pdf.text(_mLeft, c.y, 'RECONCILIATION', size: 9, bold: true, gray: 0.35);
-  c.y += 13;
-  final taxable =
-      (values['G1'] ?? 0) - (values['G2'] ?? 0) - (values['G3'] ?? 0);
-  final purchases = (values['G10'] ?? 0) + (values['G11'] ?? 0);
-  for (final entry in <(String, double)>[
-    ('Taxable sales (G1 - G2 - G3)', taxable),
-    ('Total purchases (G10 + G11)', purchases),
-  ]) {
-    c.ensure(16);
-    pdf.text(_mLeft + 6, c.y, entry.$1, size: 10);
-    pdf.textRight(
-      pdf.pageWidth - _mRight - 6,
-      c.y,
-      _fmtMoney(entry.$2),
-      size: 10,
-    );
-    pdf.line(
-      _mLeft,
-      c.y + 5,
-      pdf.pageWidth - _mRight,
-      c.y + 5,
-      lineWidth: 0.25,
-      gray: 0.85,
-    );
-    c.y += 16;
-  }
-
-  c.y += 10;
-  const defaultNote =
-      'Generated from your own .qbs data and the rate table in rules.json. '
-      'This app does not lodge anything. Check every figure against the ATO or '
-      'your accountant before submitting a BAS. Not financial advice.';
-  for (final para in _wrapPx(note ?? defaultNote, usable, size: 8)) {
-    c.ensure(12);
-    pdf.text(_mLeft, c.y, para, size: 8, gray: 0.45);
-    c.y += 11;
-  }
-
+  _basFooter(c, printedAt ?? DateTime.now(), appVersion ?? appVersionText());
   pdf.finish(title);
+  return pdf.build();
+}
+
+/// One month's GST and PAYG withholding. Not part of the quarterly BAS.
+///
+/// [month] is the full month name, e.g. "December"; [values] is one month
+/// from `bas.monthlyBas`.
+Uint8List monthlyPdfBytes({
+  required String businessName,
+  required String abn,
+  required int fyEnd,
+  required String month,
+  required Map<String, double> values,
+  DateTime? printedAt,
+  String? appVersion,
+}) {
+  final pdf = _Pdf();
+  final c = _Cursor(pdf);
+  double val(String key) => values[key] ?? 0.0;
+  final upper = month.toUpperCase();
+
+  _basHeader(
+    c,
+    businessName: businessName,
+    abn: abn,
+    fyEnd: fyEnd,
+    title: 'MONTHLY BAS REPORT',
+    period: month,
+  );
+
+  c.ensure(150);
+  _basSection(pdf, _mLeft, c.y, 'GST SUMMARY FOR $upper');
+  c.y += 18;
+  for (final (label, code, value) in [
+    ('Total Sales', 'G1', _moneyTxt(val('G1'))),
+    ('Does G1 Include GST?', null, 'No'),
+    ('Export Sales', 'G2', _moneyTxt(val('G2'))),
+    ('Other GST-free Sales', 'G3', _moneyTxt(val('G3'))),
+    ('Capital Purchases', 'G10', _moneyTxt(val('G10'))),
+    ('Non-Capital Purchases', 'G11', _moneyTxt(val('G11'))),
+    ('GST on Sales', '1A', _moneyTxt(val('1A'))),
+    ('GST on Purchases', '1B', _moneyTxt(val('1B'))),
+  ]) {
+    c.ensure(_basRow);
+    _basItem(pdf, _mLeft, c.y, label, code: code, value: value);
+    c.y += _basRow;
+  }
+  c.y += 4;
+  _basRule(pdf, c.y);
+  c.y += 14;
+
+  c.ensure(150);
+  _basSection(pdf, _mLeft, c.y, 'WAGES AND WITHHOLDING FOR $upper');
+  c.y += 18;
+  for (final (label, code) in const [
+    ('Total Salary and Wages', 'W1'),
+    ('Amount Withheld from W1', 'W2'),
+    ('Withheld no ABN Quoted', 'W4'),
+    ('Other Amounts Withheld', 'W3'),
+  ]) {
+    c.ensure(_basRow);
+    _basItem(pdf, _mLeft, c.y, label, code: code, value: _moneyTxt(val(code)));
+    c.y += _basRow;
+  }
+  c.y += 6;
+  _basRule(pdf, c.y, _mLeft, _mLeft + _basColW);
+  c.y += 14;
+  _basItem(
+    pdf,
+    _mLeft,
+    c.y,
+    'Total Withheld (W2+W4+W3)',
+    code: 'W5',
+    value: _moneyTxt(val('W5')),
+  );
+  c.y += _basRow + 4;
+  _basRule(pdf, c.y);
+  c.y += 14;
+
+  _basFooter(c, printedAt ?? DateTime.now(), appVersion ?? appVersionText());
+  pdf.finish('Monthly BAS - $businessName - FY ${fyLabel(fyEnd)} - $month');
   return pdf.build();
 }
 
@@ -1105,8 +1503,8 @@ Uint8List recordsPdfBytes({
       moneyCols = const {2, 3, 5, 6, 7};
       rightCols = const {2, 3, 4, 5, 6, 7}; // column 4 is the business-use %
     case 'wages':
-      widths = const [10, 18, 11, 14, 10, 12, 25];
-      moneyCols = const {2, 4, 5};
+      widths = const [9, 14, 10, 10, 10, 10, 11, 9, 16];
+      moneyCols = const {2, 3, 4, 5, 6, 7};
       rightCols = moneyCols;
     default:
       throw ArgumentError('unknown PDF kind $kind');

@@ -77,7 +77,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                   _tile(
                     context,
-                    icon: Icons.monitor_heart_outlined,
+                    icon: Icons.vaccines_outlined,
                     title: 'Data health',
                     subtitle: controller.warnings.isEmpty
                         ? 'No problems found'
