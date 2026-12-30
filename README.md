@@ -46,12 +46,13 @@ same Dart/Flutter source. The desktop companion, OpenAusBAS-Desktop, shares the
 
 | | |
 |---|---|
-| **BAS** | G1, G2, G3, G10, G11, 1A, 1B, W1–W5, 5A, 5B, 6A, 6B, 1C–1F, 7, 7C, 7D, 8A, 8B and 9, for the year, a quarter or a month, with PDF, CSV and TSV share. |
-| **Records** | Income, expenses and wages with a kind selector, period, category and search filters, footer totals, sort, multi-select batch edit and PDF/CSV/TSV export of the visible rows. |
+| **BAS** | G1, G2, G3, G10, G11, 1A, 1B, W1–W5, 5A, 5B, 6A, 6B, 1C–1F, 7, 7C, 7D, 8A, 8B and 9, for the year, a quarter or a month. **My BAS Form** filters cards and PDFs, GST options 1–3 include G21–G24, and Monthly opens a July–June GST/PAYG summary with PDF. |
+| **Records** | Income, expenses and wages with withheld type (PAYG / No ABN / Other), repeating entries, kind selector, period/category/search filters, footer totals, sort, multi-select batch edit and PDF/CSV/TSV export of the visible rows. |
 | **Receipts** | On-device OCR (ML Kit on Android, Tesseract in the browser), parsing, category suggestions and a review screen before anything is saved. |
 | **Reports** | Income, expenses, wages, super and profit & loss by month, quarter or year, with PDF, CSV and TSV export. |
-| **Data** | Real `.qbs` files, automatic timestamped backups, import/export, and data-health checks. |
-| **Tutorial** | A 19-step, 11-chapter, scrollable guided tour covering every workflow and field, replayable from Settings. |
+| **Rates** | Online ATO rate table check on launch and on demand, with download progress, an **Up to Date** tick and the bundled fallback. |
+| **Data** | Real `.qbs` files, automatic timestamped backups, import/export, and data-health checks with the vaccine/syringe icon. |
+| **Tutorial** | A 21-step, 11-chapter, scrollable guided tour covering every workflow and field, replayable from Settings. |
 | **Look** | System / Light / Dark theme and sound effects; classic layout with rounded cards everywhere. |
 | **Sync** | Optional single-click Google Drive sync through a hidden `openausbas-sync.qbs` file in your own Drive. |
 
@@ -63,19 +64,24 @@ System/Light/Dark appearance setting.
 
 <table>
   <tr>
-    <td width="33%"><img src="docs/screenshots/bas.png" alt="BAS screen with quarterly GST and PAYG figures"><br><sub><b>BAS</b> — quarterly or annual payment/refund and label groups</sub></td>
-    <td width="33%"><img src="docs/screenshots/records.png" alt="Records screen listing income transactions"><br><sub><b>Records</b> — income, expenses and wages with search and filters</sub></td>
+    <td width="33%"><img src="docs/screenshots/bas.png" alt="BAS screen showing the Reporting option and My BAS Form pickers above the GST card"><br><sub><b>BAS</b> — reporting option, My BAS Form picker and GST/PAYG cards</sub></td>
+    <td width="33%"><img src="docs/screenshots/records.png" alt="Records screen listing income transactions"><br><sub><b>Records</b> — income, expenses and wages with search, filters and footer totals</sub></td>
     <td width="33%"><img src="docs/screenshots/reports.png" alt="Reports screen with profit and loss"><br><sub><b>Reports</b> — category and P&amp;L tables with PDF, CSV and TSV export</sub></td>
   </tr>
   <tr>
-    <td width="33%"><sub><b>BAS tab</b> — periods, GST and PAYG cards, owe/owed cards, payment workings and PDF, CSV and TSV share.</sub></td>
     <td width="33%"><img src="docs/screenshots/categories.png" alt="Categories sheet with search field"><br><sub><b>Categories</b> — search, edit and add categories and employees</sub></td>
     <td width="33%"><img src="docs/screenshots/category-picker.png" alt="Category picker sheet with search field"><br><sub><b>Category picker</b> — search or create a category while adding a row</sub></td>
+    <td width="33%"><img src="docs/screenshots/settings-cloud.png" alt="Settings screen showing cloud backup controls"><br><sub><b>Cloud backup</b> — opt-in Google Drive sync with Sign in with Google</sub></td>
   </tr>
   <tr>
-    <td width="33%"><img src="docs/screenshots/settings-cloud.png" alt="Settings screen showing cloud backup controls"><br><sub><b>Cloud backup</b> — opt-in Google Drive sync with Sign in with Google</sub></td>
-    <td width="33%"><sub>Appearance in Settings is just <b>System / Light / Dark</b> and the <b>Sound effects</b> toggle — no separate layout or UI-style lists.</sub></td>
-    <td width="33%"><sub>Data files, automatic backups, imports and exports live under <b>Settings → Data</b>.</sub></td>
+    <td width="33%"><img src="docs/screenshots/monthly.png" alt="Monthly summary sheet with July-June tabs and GST and PAYG cards"><br><sub><b>Monthly</b> — July–June tabs, GST Summary, PAYG Withholding and Export PDF</sub></td>
+    <td width="33%"><img src="docs/screenshots/repeats.png" alt="Add expense form showing Repeats Monthly, Repeats Every Month and Repeats Until date"><br><sub><b>Repeats</b> — Daily/Weekly/Monthly, Repeats Every and Repeats Until on new entries</sub></td>
+    <td width="33%"><img src="docs/screenshots/wages.png" alt="Add wage form showing PAYG Tax Withheld, Withheld No ABN and Withheld Other choices"><br><sub><b>Wages</b> — PAYG Tax Withheld / Withheld No ABN / Withheld Other, super and repeats</sub></td>
+  </tr>
+  <tr>
+    <td width="33%"><img src="docs/screenshots/rates.png" alt="Settings ATO rates card with GST and super rates and an Up to Date tick"><br><sub><b>ATO rates</b> — checked date, GST/super rates, Check for updates and Up to Date tick</sub></td>
+    <td width="33%"><sub><b>BAS tab</b> — periods, GST and PAYG cards, owe/owed cards, payment workings and PDF, CSV and TSV share.</sub></td>
+    <td width="33%"><sub>Data health uses the vaccine/syringe icon; data files, automatic backups, imports and exports live under <b>Settings → Data</b>.</sub></td>
   </tr>
 </table>
 
@@ -89,13 +95,25 @@ loaded.
 
 The first tab is **BAS**. It works from the same ledger as the other tabs:
 
-- **Periods:** Annual, Q1–Q4 and Monthly chips. Monthly opens the month-by-month sheet.
-- **Reporting option:** the GST reporting option (1, 2 or 3) for the period.
+- **Periods:** Annual, Q1–Q4 and Monthly chips. Monthly opens the July–June
+  summary with month tabs (labelled with the financial-year years), GST Summary
+  and PAYG Withholding cards for the selected month, the important monthly-
+  reporting note, and **Export PDF** / **Done**.
+- **Reporting option:** the GST reporting option for each quarter. Option 1
+  **Calculate GST and report quarterly**, Option 2 **Calculate GST quarterly,
+  report annually** (with the annual GST report explanation), and Option 3
+  **Pay GST instalment amount quarterly** with G21, OR, G22, G23 (auto-worked
+  from G22 when blank, with the **?** formula help), G24 reason codes 22–26
+  and **Save**. Under Option 3, 1A reads **GST Instalment** and 1B is blank.
+- **My BAS Form:** pick Show All Options, Simpler BAS, or Form A, C, D, F, U,
+  V, W or X. The choice is saved with the worksheet, filters the BAS cards and
+  PDF, and notes any hidden non-zero amounts that still count in the totals.
 - **GST and PAYG cards:** the label groups for the period, each with its workings.
 - **Owe and owed cards:** amounts you owe (8A) and amounts the ATO owes (8B). Each
   has an **Edit** for that quarter's PAYG instalment settings (5A, T7, T8 and T9).
 - **Payment strip:** the 9 payment or refund figure, with its workings.
-- **Share:** the BAS summary text, PDF, CSV and TSV for the period on screen.
+- **Share:** the BAS summary text, desktop-style BAS PDF, CSV and TSV for the
+  period on screen.
 
 ### BAS and ATO labels
 
@@ -105,12 +123,13 @@ The first tab is **BAS**. It works from the same ledger as the other tabs:
 - **Purchases:** G10 Capital purchases, G11 Non-capital purchases and 1B GST
   credits, using each expense's business-use percentage.
 - **PAYG withholding:** W1 Total salary and wages, W2 Amounts withheld from
-  W1, W3 Other amounts withheld, W4 Withheld with no ABN quoted and W5 Total
-  withheld (W2 + W3 + W4).
+  W1, W4 Withheld with no ABN quoted, W3 Other amounts withheld and W5 Total
+  withheld (W2 + W4 + W3). Wage rows use their withheld type to fill W2, W4
+  or W3; a quarterly W4 amount can also be entered from the labels sheet.
 - **Other labels and extras:** 5A PAYG instalment, 5B credit from PAYG
   variation, 6A/6B FBT instalment and credit, 1C/1D WET and refund, 1E/1F
   luxury car tax and refund, 7 deferred company instalment, 7C/7D fuel tax
-  credit over-claim and credit, G21/G23 for GST option 3, and the PAYG
+  credit over-claim and credit, G21–G24 for GST option 3, and the PAYG
   instalment method fields T1, T2, T3, T7, T8, T9 and T11.
 - **Totals:** 8A amounts you owe, 8B amounts the ATO owes and 9 payment or
   refund (8A − 8B; negative means a refund), with a quarter-by-quarter chart and
@@ -130,15 +149,24 @@ The first tab is **BAS**. It works from the same ledger as the other tabs:
   the **Sort** menu reorders them. Long-press rows to multi-select, then use
   **Edit** (batch edit for income and expenses) or **Delete**, which keeps a
   backup. The entry editor has **Delete This Entry**. The Records export menu
-  writes exactly the visible rows as PDF, CSV or TSV.
+  writes exactly the visible rows as PDF, CSV or TSV. On **Wages**, rows and
+  exports show **PAYG**, **No ABN** and **Other** columns alongside total wages.
 
 - Income rows store amount, category, GST treatment (GST-free, export or
   GST-inclusive), date and notes.
 - Expense rows store amount, category, expense type (non-capital, capital,
   GST-free or input-taxed), business-use percentage, date, notes and an optional
   receipt photo.
-- Wage rows store employee, gross wage, PAYG withheld and withheld type, super
-  (suggested at the ATO rate and editable), date and notes.
+- Wage rows store employee, gross wage, PAYG withheld, withheld type (**PAYG
+  Tax Withheld**, **Withheld No ABN** or **Withheld Other**), super (suggested
+  at the ATO rate and editable), date and notes.
+- **Repeating entries:** new income, expense and wage forms have **Repeats**
+  (Never, Daily, Weekly, Monthly, default Never). **Repeats Every** lists 1–7
+  Days, Week–6 Weeks or Month–6 Months; **Repeats Until** opens a calendar date
+  picker. Both stay blank and disabled for Never. Saving adds one entry per
+  date up to 500, checks each date for duplicates (Cancel skips that entry) and
+  labels the button **Add N entries** when more than one will be created.
+  Repeats only apply to new entries, not edits.
 - **Categories:** 164 Australian income/expense presets with GST treatment,
   default business-use percentage and notes, plus employee records with a
   superannuation rate. Renaming a category updates existing rows. Search works
@@ -156,30 +184,39 @@ The first tab is **BAS**. It works from the same ledger as the other tabs:
 - **Reports:** income, expenses, wages, superannuation and profit & loss, with
   month, quarter and annual views and GST-inclusive, GST-exclusive or GST-only
   modes (tax included/excluded/only for wages).
-- **Exports:** BAS summary text, BAS PDF, BAS CSV and TSV, Records PDF, CSV and TSV,
-  report PDF, CSV and TSV, and `.qbs` copies through the Android share sheet or
-  browser download. Records PDFs follow the selected kind, quarter filter and
-  search, and include a totals row; report PDFs include headers, totals and
-  page numbers. Every PDF footer reads `Page N of M`.
+- **Exports:** BAS summary text, desktop-style BAS PDF, monthly PDF, BAS CSV
+  and TSV, Records PDF, CSV and TSV, report PDF, CSV and TSV, and `.qbs` copies
+  through the Android share sheet or browser download. BAS and monthly PDFs
+  follow the QuickBAS/desktop layout, respect the chosen **My BAS Form** and GST
+  option, and end with an OpenAusBAS footer carrying the app version, print
+  time and project URL (`github.com/ThatPikaga/OpenAusBAS`). Records PDFs
+  follow the selected kind, quarter filter and search, and include totals and
+  PAYG/No ABN/Other columns; report PDFs include headers, totals and page
+  numbers. Records, report and other paged PDFs use `Page N of M` footers.
 - **Files and backups:** multiple `.qbs` data files, multiple worksheets per
   file, automatic timestamped backups before the first change and before
   restores, manual backups, one-tap restore with a safety copy, and validated
   `.qbs` import.
 - **Data health:** annual-versus-quarters check, row warnings, GST checks,
-  superannuation estimate and direct links to offending rows and backups.
+  superannuation estimate and direct links to offending rows and backups,
+  opened from the BAS quality card (vaccine/syringe icon) or Settings → Data
+  health.
 
 ### Guided tutorial and help
 
-The first launch opens a **19-step spotlight tour grouped into 11 chapters**:
+The first launch opens a **21-step spotlight tour grouped into 11 chapters**:
 
 1. Getting started & worksheets — welcome, BAS home, worksheets/financial years.
 2. Categories & employees — chart of accounts, search, GST defaults, super rates.
 3. Income, expenses & receipts — every field, GST treatments, business use,
-   receipt scanning and review.
-4. Wages & super — PAYG withheld, withheld type, super suggestion and W1–W5.
-5. BAS labels & lodging — G1/G2/G3/G10/G11/1A/1B, W1–W5, 5A/5B/6A/6B/1C–1F,
-   7/7C/7D, 8A/8B/9, extras, PAYG instalment method, sharing warnings and the
-   lodging disclaimer.
+   receipt scanning and review, plus repeating entries (Repeats, Repeats Every,
+   Repeats Until and multi-entry save).
+4. Wages & super — PAYG withheld, withheld type (PAYG Tax Withheld / Withheld
+   No ABN / Withheld Other), super suggestion and W1–W5.
+5. BAS labels & lodging — reporting options 1–3 (Option 2 annual report,
+   Option 3 G21–G24), My BAS Form picker, July–June monthly summary,
+   G1/G2/G3/G10/G11/1A/1B, W1–W5, 5A/5B/6A/6B/1C–1F, 7/7C/7D, 8A/8B/9, extras,
+   PAYG instalment method, sharing warnings and the lodging disclaimer.
 6. Data health — checks, warnings and backup link.
 7. Reports & exports — report kinds, periods, GST modes, PDF/CSV/TSV and `.qbs`
    sharing.
@@ -187,8 +224,9 @@ The first launch opens a **19-step spotlight tour grouped into 11 chapters**:
    multi-select batch edit, deleting and PDF/CSV/TSV export.
 9. Cloud sync & backups — data files, automatic backups, restore/import and
     optional Google Drive sync/conflicts.
-10. Settings & updates — worksheet card, appearance, ATO rates, browser install,
-    About, replay and web update prompt.
+10. Settings & updates — worksheet card, appearance, ATO rates with online
+    check/progress and Up to Date tick, browser install, About, replay and web
+    update prompt.
 11. All set — recap and where to replay the tour.
 
 Each card shows the chapter and step progress, scrolls on a phone, keeps
@@ -254,10 +292,11 @@ Full publisher and troubleshooting steps are in
 - **Local by default:** books stay in SQLite `.qbs` files on Android and in
   SQLite-WASM over IndexedDB in the browser. There is no OpenAusBAS account,
   server-side copy or analytics.
-- **Network use:** the app only contacts the network when you press **Check for
-  updates** on the ATO rates card, when you tap **Sign in with Google** for
-  cloud backup, or when the hosted web build fetches its own `version.json` to
-  show the **New version available** prompt.
+- **Network use:** the app only contacts the network when it checks the
+  published ATO rate table on launch (or you press **Check for updates** on the
+  ATO rates card), when you tap **Sign in with Google** for cloud backup, or
+  when the hosted web build fetches its own `version.json` to show the **New
+  version available** prompt.
 - **Clearing storage:** clearing browser site data, clearing app storage or
   uninstalling the browser/app removes local books. Keep `.qbs` copies in
   **Settings → Data** and use **Backups → Back up now** / **Share a copy of this file**.
@@ -272,10 +311,13 @@ Full publisher and troubleshooting steps are in
 
 Rates live in `assets/rules.json` and are bundled with every build. A user
 override can live in the app's private `rules.json` next to the ledger. The
-**ATO rates** card in Settings shows GST and super rates by financial year, the
-`checked_on` date, and a **Check for updates** button that fetches
-`https://raw.githubusercontent.com/ThatPikaga/OpenAusBAS/master/rules.json` only
-when you ask.
+**ATO rates** card in Settings shows GST and super rates by financial year and
+the `checked_on` date. It checks
+`https://raw.githubusercontent.com/ThatPikaga/OpenAusBAS/master/rules.json`
+quietly on launch and when you press **Check for updates**. The download is
+streamed with a progress bar, shows **Up to Date** with a tick when the table
+is current, and keeps the bundled copy as an offline fallback. The BAS footer
+shows the same check progress and **Up to Date** status.
 
 ```json
 {
@@ -395,7 +437,7 @@ More detail: [`docs/WEB.md`](docs/WEB.md), [`docs/HOSTING.md`](docs/HOSTING.md),
 
 ## Version
 
-Current version: **0.7.0+8**. See [`CHANGELOG.md`](CHANGELOG.md) for the release
+Current version: **0.8.0+9**. See [`CHANGELOG.md`](CHANGELOG.md) for the release
 history.
 
 ## Contributing and license

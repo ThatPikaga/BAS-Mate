@@ -17,6 +17,7 @@ web/                      source files, copied verbatim into build/web/
   index.html              branded shell: loader, error panel, SW registration
   flutter_bootstrap.js    Flutter loader template ({{flutter_js}}, {{flutter_build_config}})
   manifest.json           installable manifest (standalone, icons, shortcuts)
+  version.json            current build version (written from pubspec.yaml by build-web.sh)
   sw.js                   our offline-first service worker
   sqlite3.wasm            SQLite for the web (from sqlite3.dart releases)
   favicon.png

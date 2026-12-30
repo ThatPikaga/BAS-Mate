@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/abn.dart';
+import '../../core/app_version.dart';
 import '../../data/app_controller.dart';
 import '../../data/au_categories.dart';
 import '../../data/platform/web_app.dart';
@@ -194,7 +195,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   _tile(
                     context,
                     icon: Icons.offline_bolt_outlined,
-                    title: 'OpenAusBAS 0.7.0',
+                    title: 'OpenAusBAS ${appVersionText()}',
                     subtitle: 'Only rate checks and Google Drive backup use the network',
                   ),
                   _tile(

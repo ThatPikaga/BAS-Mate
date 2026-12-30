@@ -1,5 +1,44 @@
 # Changelog
 
+## 0.8.0
+
+### Added
+
+- **Online ATO rate checks**: the published `rules.json` is downloaded with a
+  streamed progress bar on the ATO rates card in Settings and the BAS footer,
+  followed by an **Up to Date** tick when the table is current. The app also
+  checks quietly on launch and falls back to the bundled rate table offline.
+- **Repeating entries** on new income, expense and wage rows: **Repeats** is
+  Never, Daily, Weekly or Monthly, with **Repeats Every** choices (1–7 Days,
+  Week–6 Weeks, Month–6 Months), a **Repeats Until** calendar date picker and
+  multi-entry save with per-date duplicate checks (up to 500 entries).
+- **My BAS Form picker**: Show All Options, Simpler BAS, or Form A, C, D, F, U,
+  V, W or X, saved with the worksheet. Cards and the BAS PDF show only that
+  form's fields, with a note listing any hidden non-zero amounts that still
+  count in the totals.
+- **GST reporting options** match desktop: Option 1 labels, the Option 2 annual
+  GST report explanation, and an Option 3 instalment block with G21, OR, G22,
+  G23 (worked out from G22 when blank, with formula help), G24 reason codes
+  22–26 and Save. Under Option 3, 1A reads **GST Instalment** and 1B is blank.
+- **Monthly summary** from the BAS Period bar: July–June month tabs, an
+  important monthly-reporting note, GST Summary and PAYG Withholding cards for
+  the selected month, and **Export PDF** for that month.
+- **QuickBAS-style BAS and monthly PDFs** matching the desktop layout: header
+  block, GST/PAYG sections, form-filtered rows and the OpenAusBAS footer with
+  version, print time and project URL (`github.com/ThatPikaga/OpenAusBAS`).
+- **Wages withholding types**: PAYG Tax Withheld, Withheld No ABN and Withheld
+  Other, feeding W2, W4 and W3 respectively (legacy names keep counting toward
+  W3). Records shows PAYG, No ABN and Other columns on screen and in CSV, TSV
+  and PDF exports.
+
+### Changed
+
+- **Tutorial expanded to 21 steps** across the same 11 chapters, adding a
+  Repeating entries step and updating wages, reporting options, BAS forms,
+  monthly summary and rate-check text.
+- **Data health** uses the vaccine/syringe icon on the BAS card and Settings.
+- Version bumped to 0.8.0+9.
+
 ## 0.7.0
 
 ### Changed

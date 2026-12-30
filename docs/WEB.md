@@ -16,9 +16,12 @@ shorter, more technical companion to this page.
 
 **What it is**
 
-- The same OpenAusBAS: worksheets, GST, PAYG withholding, BAS summaries, reports,
-  categories, records and PDF, CSV and TSV exports.
-- A full **19-step guided tutorial** grouped into chapters, covering every screen
+- The same OpenAusBAS: worksheets, GST, PAYG withholding, BAS summaries with
+  the **My BAS Form** picker, GST reporting options 1–3 (including G21–G24),
+  the July–June monthly summary, repeating entries, withheld types, online ATO
+  rate checks with download progress and an **Up to Date** tick, reports,
+  categories, records and desktop-style PDF, CSV and TSV exports.
+- A full **21-step guided tutorial** grouped into chapters, covering every screen
   and field with a scrollable card, Back/Next/Skip/Done, progress and chapter
   labels, and accessible semantics. It auto-shows once and can be replayed from
   **Settings → Tutorial**.
