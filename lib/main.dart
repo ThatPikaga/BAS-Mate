@@ -9,7 +9,7 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   try {
     final paths = await AppPaths.resolve();
-    final controller = AppController(paths);
+    final controller = AppController(paths, autoCheckRulesOnStartup: true);
     await controller.init();
     runApp(BasMateApp(controller: controller));
   } catch (error) {

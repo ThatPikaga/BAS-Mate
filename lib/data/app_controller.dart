@@ -21,11 +21,15 @@ import 'platform/fs.dart';
 import 'qbs_database.dart';
 import 'rules_repository.dart';
 
+/// How the last ATO rate table check went.
+enum RulesCheckStatus { idle, checking, upToDate, updated, failed }
+
 /// Owns the open `.qbs` file, the selected worksheet and every derived figure
 /// the screens show. Widgets listen to this instead of talking to SQLite.
 class AppController extends ChangeNotifier {
   final AppPaths paths;
   final RulesRepository _rulesRepository;
+  final bool _autoCheckRulesOnStartup;
 
   AppConfig config = AppConfig();
   AtoRules rules = const AtoRules({});
@@ -50,6 +54,12 @@ class AppController extends ChangeNotifier {
   String? _cloudError;
   SyncConflict? _pendingCloudConflict;
   bool _disposed = false;
+  RulesCheckStatus _rulesCheckStatus = RulesCheckStatus.idle;
+  int _rulesReceived = 0;
+  int _rulesTotal = 0;
+  String? _rulesCheckError;
+  DateTime? _rulesLastCheckedAt;
+  Future<bool>? _rulesCheckFuture;
 
   List<Map<String, Object?>> _income = [];
   List<Map<String, Object?>> _expenses = [];
@@ -61,10 +71,15 @@ class AppController extends ChangeNotifier {
   List<String> _warnings = [];
   bas.AnnualCheck? _annualCheck;
 
-  AppController(this.paths, {GoogleAuthConfig? googleAuthConfig})
-    : _rulesRepository = RulesRepository(paths),
-      _googleAuthOverride = googleAuthConfig,
-      _googleAuthConfig = googleAuthConfig;
+  AppController(
+    this.paths, {
+    GoogleAuthConfig? googleAuthConfig,
+    RulesRepository? rulesRepository,
+    bool autoCheckRulesOnStartup = false,
+  }) : _rulesRepository = rulesRepository ?? RulesRepository(paths),
+       _autoCheckRulesOnStartup = autoCheckRulesOnStartup,
+       _googleAuthOverride = googleAuthConfig,
+       _googleAuthConfig = googleAuthConfig;
 
   // ---- read-only state -------------------------------------------------
   QbsDatabase? get database => _db;
@@ -77,6 +92,12 @@ class AppController extends ChangeNotifier {
   bool get initialised => _initialised;
   String? get lastError => _lastError;
   AtoRules get atoRules => rules;
+  RulesCheckStatus get rulesCheckStatus => _rulesCheckStatus;
+  bool get rulesChecking => _rulesCheckStatus == RulesCheckStatus.checking;
+  int get rulesReceivedBytes => _rulesReceived;
+  int get rulesTotalBytes => _rulesTotal;
+  String? get rulesCheckError => _rulesCheckError;
+  DateTime? get rulesLastCheckedAt => _rulesLastCheckedAt;
   ThemeMode get themeMode => switch (config.themeMode) {
     'light' => ThemeMode.light,
     'dark' => ThemeMode.dark,
@@ -733,8 +754,20 @@ class AppController extends ChangeNotifier {
     }
     _initialised = true;
     notifyListeners();
+    if (_autoCheckRulesOnStartup) {
+      unawaited(_checkRulesOnStartup());
+    }
     if (config.cloudConnected) {
       unawaited(_restoreCloudSession());
+    }
+  }
+
+  Future<void> _checkRulesOnStartup() async {
+    try {
+      await checkRulesForUpdates();
+    } catch (_) {
+      // Offline or a bad response must never stop the app from opening. The
+      // failure is recorded in rulesCheckStatus for Settings/BAS to show.
     }
   }
 
@@ -1210,17 +1243,69 @@ class AppController extends ChangeNotifier {
   }
 
   // ---- rates / theme ---------------------------------------------------
-  Future<bool> checkRulesForUpdates() async {
+  Future<bool> checkRulesForUpdates({
+    void Function(int received, int total)? onProgress,
+  }) async {
+    final existing = _rulesCheckFuture;
+    if (existing != null) return existing;
+    final future = _runRulesCheck(onProgress);
+    _rulesCheckFuture = future;
+    try {
+      return await future;
+    } finally {
+      _rulesCheckFuture = null;
+    }
+  }
+
+  Future<bool> _runRulesCheck(
+    void Function(int received, int total)? onProgress,
+  ) async {
     _busy = true;
+    _rulesCheckStatus = RulesCheckStatus.checking;
+    _rulesReceived = 0;
+    _rulesTotal = 0;
+    _rulesCheckError = null;
     notifyListeners();
     try {
-      final updated = await _rulesRepository.checkForUpdate();
+      final updated = await _rulesRepository.checkForUpdate(
+        onProgress: (received, total) {
+          _rulesReceived = received;
+          _rulesTotal = total;
+          if (!_disposed) notifyListeners();
+          onProgress?.call(received, total);
+        },
+      );
       rules = await _rulesRepository.load();
+      _rulesCheckStatus = updated
+          ? RulesCheckStatus.updated
+          : RulesCheckStatus.upToDate;
+      _rulesLastCheckedAt = DateTime.now();
       return updated;
+    } catch (error) {
+      _rulesCheckStatus = RulesCheckStatus.failed;
+      _rulesCheckError = _friendlyRulesError(error);
+      rethrow;
     } finally {
       _busy = false;
-      notifyListeners();
+      if (!_disposed) notifyListeners();
     }
+  }
+
+  String _friendlyRulesError(Object error) {
+    if (error is TimeoutException) {
+      return 'Timed out contacting the rates server. Check your connection and try again.';
+    }
+    if (error is FormatException) return error.message;
+    var text = error.toString();
+    for (final prefix in [
+      'Exception: ',
+      'SocketException: ',
+      'HttpException: ',
+      'ClientException: ',
+    ]) {
+      if (text.startsWith(prefix)) text = text.substring(prefix.length);
+    }
+    return text.isEmpty ? 'Unknown error' : text;
   }
 
   void setThemeMode(ThemeMode mode) {

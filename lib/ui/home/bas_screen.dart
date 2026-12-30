@@ -243,6 +243,8 @@ class BasScreen extends StatelessWidget {
           style: context.text.bodySmall!.copyWith(fontSize: 10.8),
         ),
         const SizedBox(height: 6),
+        _rulesStatus(context),
+        const SizedBox(height: 6),
         Text(
           'Not tax advice. OpenAusBAS does not lodge anything — check every '
           'figure against the ATO or your accountant.',
@@ -253,6 +255,81 @@ class BasScreen extends StatelessWidget {
         ),
       ],
     );
+  }
+
+  Widget _rulesStatus(BuildContext context) {
+    final status = controller.rulesCheckStatus;
+    final style = context.text.bodySmall!.copyWith(fontSize: 10.8);
+    switch (status) {
+      case RulesCheckStatus.idle:
+        return const SizedBox.shrink();
+      case RulesCheckStatus.checking:
+        final total = controller.rulesTotalBytes;
+        final received = controller.rulesReceivedBytes;
+        final progress = total > 0 ? (received / total).clamp(0.0, 1.0) : null;
+        return Column(
+          key: const Key('bas-rates-status'),
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(
+                  Icons.sync,
+                  size: 14,
+                  color: context.scheme.onSurfaceVariant,
+                ),
+                const SizedBox(width: 5),
+                Expanded(
+                  child: Text(
+                    progress == null
+                        ? 'Checking the ATO rate table…'
+                        : 'Updating ATO rates… ${(progress * 100).round()}%',
+                    style: style,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            LinearProgressIndicator(
+              key: const Key('bas-rates-progress'),
+              value: progress,
+              minHeight: 3,
+              borderRadius: BorderRadius.circular(3),
+            ),
+          ],
+        );
+      case RulesCheckStatus.upToDate:
+      case RulesCheckStatus.updated:
+        return Row(
+          key: const Key('bas-rates-status'),
+          children: [
+            Icon(Icons.check_circle, size: 14, color: context.tint.ok),
+            const SizedBox(width: 5),
+            Expanded(
+              child: Text(
+                status == RulesCheckStatus.updated
+                    ? 'ATO rates updated from the online table.'
+                    : 'ATO rates are up to date.',
+                style: style.copyWith(color: context.tint.ok),
+              ),
+            ),
+          ],
+        );
+      case RulesCheckStatus.failed:
+        return Row(
+          key: const Key('bas-rates-status'),
+          children: [
+            Icon(Icons.error_outline, size: 14, color: context.tint.bad),
+            const SizedBox(width: 5),
+            Expanded(
+              child: Text(
+                'Rate check failed — using the saved rate table.',
+                style: style.copyWith(color: context.tint.bad),
+              ),
+            ),
+          ],
+        );
+    }
   }
 
   String _shortDate(String iso) {

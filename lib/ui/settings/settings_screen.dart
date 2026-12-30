@@ -28,9 +28,6 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
-  bool _checkingRules = false;
-  String? _rulesMessage;
-
   AppController get controller => widget.controller;
 
   @override
@@ -198,7 +195,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     context,
                     icon: Icons.offline_bolt_outlined,
                     title: 'OpenAusBAS 0.7.0',
-                    subtitle: 'No network code runs unless you check rates or use cloud backup',
+                    subtitle: 'Only rate checks and Google Drive backup use the network',
                   ),
                   _tile(
                     context,
@@ -480,9 +477,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final superRate = ws == null ? null : rules.superRate(ws.taxYear);
     final days = rules.daysSinceChecked;
     final stale = days != null && days > 365;
+    final checking = controller.rulesChecking;
+    final status = controller.rulesCheckStatus;
+    final total = controller.rulesTotalBytes;
+    final received = controller.rulesReceivedBytes;
+    final progress = total > 0 ? (received / total).clamp(0.0, 1.0) : null;
+    final error = controller.rulesCheckError;
     return SectionCard(
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             children: [
@@ -554,28 +557,113 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
           const SizedBox(height: 12),
           OutlinedButton.icon(
-            onPressed: _checkingRules ? null : _checkRates,
-            icon: _checkingRules
+            key: const Key('rates-check-update'),
+            onPressed: checking ? null : _checkRates,
+            icon: checking
                 ? const SizedBox(
                     width: 16,
                     height: 16,
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
                 : const Icon(Icons.refresh, size: 18),
-            label: Text(_checkingRules ? 'Checking…' : 'Check for updates'),
+            label: Text(checking ? 'Checking…' : 'Check for updates'),
           ),
-          if (_rulesMessage != null) ...[
-            const SizedBox(height: 8),
+          if (checking) ...[
+            const SizedBox(height: 10),
+            LinearProgressIndicator(
+              key: const Key('rates-progress'),
+              value: progress,
+              minHeight: 4,
+              borderRadius: BorderRadius.circular(4),
+            ),
+            const SizedBox(height: 6),
             Text(
-              _rulesMessage!,
-              style: context.text.bodySmall!.copyWith(fontSize: 11.5),
+              progress == null
+                  ? 'Checking for a newer rate table…'
+                  : 'Downloading rate table… ${(progress * 100).round()}%',
+              key: const Key('rates-progress-label'),
+              style: context.text.bodySmall!.copyWith(fontSize: 11.2),
+            ),
+          ],
+          if (status == RulesCheckStatus.upToDate ||
+              status == RulesCheckStatus.updated) ...[
+            const SizedBox(height: 10),
+            Row(
+              key: const Key('rates-status'),
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(
+                  Icons.check_circle,
+                  key: const Key('rates-up-to-date-icon'),
+                  size: 19,
+                  color: context.tint.ok,
+                ),
+                const SizedBox(width: 7),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Up to Date',
+                        style: context.text.bodyMedium!.copyWith(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          color: context.tint.ok,
+                        ),
+                      ),
+                      const SizedBox(height: 1),
+                      Text(
+                        status == RulesCheckStatus.updated
+                            ? 'Newer rates were downloaded and are now in use.'
+                            : 'Already using the latest published rate table.',
+                        style: context.text.bodySmall!.copyWith(
+                          fontSize: 11.2,
+                          height: 1.3,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ],
+          if (status == RulesCheckStatus.failed) ...[
+            const SizedBox(height: 10),
+            Container(
+              key: const Key('rates-error'),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+              decoration: BoxDecoration(
+                color: context.tint.bad.withValues(alpha: 0.10),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(Icons.error_outline, size: 18, color: context.tint.bad),
+                  const SizedBox(width: 7),
+                  Expanded(
+                    child: Text(
+                      'Could not check for updates: ${error ?? 'Unknown error'}',
+                      style: context.text.bodySmall!.copyWith(
+                        fontSize: 11.5,
+                        height: 1.3,
+                        color: context.tint.bad,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ],
           const SizedBox(height: 8),
           Text(
-            'Rates come from the OpenAusBAS rules.json table. OpenAusBAS only '
-            'downloads it when you ask, and never uploads anything.',
-            style: context.text.bodySmall!.copyWith(fontSize: 10.8),
+            'Rates come from the OpenAusBAS rules.json table. OpenAusBAS checks '
+            'the published table on launch and when you ask, and never uploads '
+            'anything. The bundled copy is always kept as a fallback.',
+            style: context.text.bodySmall!.copyWith(
+              fontSize: 10.8,
+              height: 1.3,
+            ),
           ),
         ],
       ),
@@ -615,26 +703,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Future<void> _checkRates() async {
-    setState(() {
-      _checkingRules = true;
-      _rulesMessage = null;
-    });
     try {
-      final updated = await controller.checkRulesForUpdates();
-      if (!mounted) return;
-      setState(() {
-        _rulesMessage = updated
-            ? 'A newer rate table was downloaded and is now in use.'
-            : 'Already up to date with the published table.';
-      });
-    } catch (error) {
-      if (!mounted) return;
-      setState(() {
-        _rulesMessage =
-            'Could not check for updates: ${error.toString().replaceFirst('SocketException: ', '').replaceFirst('HttpException: ', '')}';
-      });
-    } finally {
-      if (mounted) setState(() => _checkingRules = false);
+      await controller.checkRulesForUpdates();
+    } catch (_) {
+      // The controller records the failure and the card shows it.
     }
   }
 
